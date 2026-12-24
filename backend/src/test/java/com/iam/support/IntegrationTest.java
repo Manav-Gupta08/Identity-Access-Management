@@ -22,6 +22,8 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Runs the whole application against real PostgreSQL and Redis, reached over HTTP. All classes share one instance.
@@ -168,6 +170,15 @@ public abstract class IntegrationTest {
                 .param("org", tenant.id())
                 .query(UUID.class)
                 .single();
+    }
+
+    /** Changes some settings of the security policy and keeps the rest. */
+    protected static void updatePolicy(Tenant tenant, Map<String, Object> changes) {
+        Browser owner = tenant.owner().browser();
+        ObjectNode policy =
+                (ObjectNode) owner.get("/api/v1/security-policy").expect(200).json();
+        changes.forEach((name, value) -> policy.set(name, JsonMapper.shared().valueToTree(value)));
+        owner.put("/api/v1/security-policy", policy).expect(200);
     }
 
     /** Makes the last proof of identity too old for sensitive operations. */

@@ -24,7 +24,7 @@ public abstract class OAuthIntegrationTest extends IntegrationTest {
     protected static final String SIGNED_OUT = "https://app.example.test/signed-out";
     protected static final String VERIFIER = (UUID.randomUUID() + "-" + UUID.randomUUID()).replace("-", "a");
 
-    protected record App(UUID id, UUID clientUuid, String clientId, String secret) {}
+    public record App(UUID id, UUID clientUuid, String clientId, String secret) {}
 
     protected static Map<String, Object> applicationSettings(String name) {
         Map<String, Object> settings = new HashMap<>();
