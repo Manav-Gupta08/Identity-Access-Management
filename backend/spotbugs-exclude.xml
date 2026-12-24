@@ -12,4 +12,33 @@
   <Match>
     <Bug pattern="SPRING_ENDPOINT"/>
   </Match>
+  <!-- Finalizer attacks do not apply: nothing here is subclassed by untrusted code. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+  </Match>
+  <!-- The header value is either a UUID or matched against [A-Za-z0-9-] first. -->
+  <Match>
+    <Class name="com.iam.common.web.CorrelationIdFilter"/>
+    <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
+  </Match>
+  <!-- Redirect targets are fixed local paths or addresses matched exactly against the client's registration. -->
+  <Match>
+    <Class name="~com\.iam\.oauth\.(AuthorizationRequestFilter|AuthorizationServerConfig|LogoutResponse)"/>
+    <Bug pattern="UNVALIDATED_REDIRECT"/>
+  </Match>
+  <!-- Error dispatches keep the method of the failed request, and the handler changes nothing. -->
+  <Match>
+    <Class name="com.iam.config.FallbackErrorController"/>
+    <Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/>
+  </Match>
+  <!-- Mail bodies are text blocks; platform line separators are not wanted. -->
+  <Match>
+    <Class name="com.iam.notification.MailDispatcher"/>
+    <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+  </Match>
+  <!-- Written for Hibernate, which reads the fields reflectively. -->
+  <Match>
+    <Class name="com.iam.membership.Membership"/>
+    <Bug pattern="URF_UNREAD_FIELD"/>
+  </Match>
 </FindBugsFilter>

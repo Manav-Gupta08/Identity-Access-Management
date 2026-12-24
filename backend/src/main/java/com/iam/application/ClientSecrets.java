@@ -16,6 +16,10 @@ public final class ClientSecrets implements PasswordEncoder {
 
     @Override
     public String encode(CharSequence secret) {
+        return secret == null ? null : hash(secret);
+    }
+
+    private static String hash(CharSequence secret) {
         return PREFIX + HexFormat.of().formatHex(Hashing.sha256(secret.toString()));
     }
 
@@ -25,7 +29,7 @@ public final class ClientSecrets implements PasswordEncoder {
                 && stored != null
                 && stored.startsWith(PREFIX)
                 && MessageDigest.isEqual(
-                        encode(secret).getBytes(StandardCharsets.US_ASCII), stored.getBytes(StandardCharsets.US_ASCII));
+                        hash(secret).getBytes(StandardCharsets.US_ASCII), stored.getBytes(StandardCharsets.US_ASCII));
     }
 
     @Override

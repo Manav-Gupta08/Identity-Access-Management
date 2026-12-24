@@ -19,6 +19,8 @@
 
   <properties>
     <java.version>21</java.version>
+    <!-- Replaced by JaCoCo in a full build; empty when a test goal is run on its own. -->
+    <argLine/>
     <springdoc.version>3.3.1</springdoc.version>
     <java-otp.version>1.0.0</java-otp.version>
     <bouncycastle.version>1.87</bouncycastle.version>
