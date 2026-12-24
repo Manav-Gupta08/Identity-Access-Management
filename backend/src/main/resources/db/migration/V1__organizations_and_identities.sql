@@ -25,6 +25,8 @@ CREATE TABLE users (
     failed_login_count  integer      NOT NULL DEFAULT 0,
     locked_until        timestamptz,
     last_login_at       timestamptz,
+    -- Mirrors whether an active factor exists, so directories never need to read credential tables.
+    mfa_enabled         boolean      NOT NULL DEFAULT false,
     created_at          timestamptz  NOT NULL DEFAULT now(),
     updated_at          timestamptz  NOT NULL DEFAULT now(),
     version             bigint       NOT NULL DEFAULT 0,

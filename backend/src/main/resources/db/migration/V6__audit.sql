@@ -23,6 +23,7 @@ CREATE TABLE audit_events (
 CREATE INDEX audit_events_org_time_idx ON audit_events (organization_id, occurred_at DESC, id DESC);
 CREATE INDEX audit_events_org_type_idx ON audit_events (organization_id, event_type, occurred_at DESC);
 CREATE INDEX audit_events_org_target_idx ON audit_events (organization_id, target_id, occurred_at DESC);
+CREATE INDEX audit_events_org_actor_idx ON audit_events (organization_id, actor_id, occurred_at DESC);
 
 CREATE TABLE authentication_events (
     id              uuid        PRIMARY KEY,

@@ -28,6 +28,9 @@ CREATE TABLE roles (
     updated_at      timestamptz  NOT NULL DEFAULT now(),
     version         bigint       NOT NULL DEFAULT 0,
     CONSTRAINT roles_key_format CHECK (key ~ '^[A-Z][A-Z0-9_]*$'),
+    -- Ownership is recognised by key, so an organization must not be able to define its own OWNER role.
+    CONSTRAINT roles_reserved_keys CHECK (organization_id IS NULL OR application_id IS NOT NULL
+        OR key NOT IN ('OWNER', 'ADMIN', 'SECURITY_ANALYST', 'MEMBER', 'VIEWER')),
     CONSTRAINT roles_not_own_parent CHECK (parent_role_id IS NULL OR parent_role_id <> id),
     CONSTRAINT roles_application_fk FOREIGN KEY (application_id, organization_id)
         REFERENCES applications (id, organization_id) ON DELETE CASCADE,
