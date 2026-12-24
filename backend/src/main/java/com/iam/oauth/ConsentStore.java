@@ -6,6 +6,7 @@ import com.iam.audit.AuditService;
 import com.iam.common.persistence.PgArrays;
 import com.iam.common.tenancy.SystemTransactional;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsent;
@@ -30,7 +31,7 @@ class ConsentStore implements OAuth2AuthorizationConsentService {
     @Override
     @SystemTransactional
     public void save(OAuth2AuthorizationConsent consent) {
-        RegisteredClient client = clients.findById(consent.getRegisteredClientId());
+        RegisteredClient client = Objects.requireNonNull(clients.findById(consent.getRegisteredClientId()), "client");
         UUID userId = UUID.fromString(consent.getPrincipalName());
         jdbc.sql("""
                         INSERT INTO authorization_consents (client_id, user_id, organization_id, scopes)

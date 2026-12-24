@@ -22,7 +22,7 @@ final class GrantPrincipal extends AbstractAuthenticationToken {
     private final UUID userId;
     private final UUID sessionId;
     private final int assuranceLevel;
-    private final transient Set<AuthMethod> authMethods;
+    private final Set<AuthMethod> authMethods;
     private final Instant authenticatedAt;
 
     GrantPrincipal(

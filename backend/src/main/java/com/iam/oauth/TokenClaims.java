@@ -7,6 +7,7 @@ import com.iam.common.tenancy.SystemTransactional;
 import com.iam.oauth.ApplicationGate.Decision;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -101,7 +102,8 @@ class TokenClaims implements OAuth2TokenCustomizer<JwtEncodingContext> {
     /** The UserInfo endpoint answers from the database, so it stays correct for as long as the token lives. */
     OidcUserInfo userInfo(OidcUserInfoAuthenticationContext context) {
         UUID userId = UUID.fromString(context.getAuthorization().getPrincipalName());
-        UUID organizationId = context.getAuthorization().getAttribute(GrantStore.ORGANIZATION_ATTRIBUTE);
+        UUID organizationId =
+                Objects.requireNonNull(context.getAuthorization().getAttribute(GrantStore.ORGANIZATION_ATTRIBUTE));
         Facts facts = access.facts(organizationId, applicationOf(context), userId)
                 .filter(found -> found.accountActive() && found.membershipActive())
                 .orElseThrow(() -> new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_TOKEN));

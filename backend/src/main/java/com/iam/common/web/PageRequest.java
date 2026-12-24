@@ -2,6 +2,7 @@ package com.iam.common.web;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.Objects;
 
 /** Offset paging for directories small enough to count. */
 public record PageRequest(
@@ -10,8 +11,8 @@ public record PageRequest(
     private static final int DEFAULT_SIZE = 25;
 
     public PageRequest {
-        page = page == null ? 0 : page;
-        size = size == null ? DEFAULT_SIZE : size;
+        page = Objects.requireNonNullElse(page, 0);
+        size = Objects.requireNonNullElse(size, DEFAULT_SIZE);
     }
 
     public int offset() {

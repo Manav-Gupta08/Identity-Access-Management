@@ -78,5 +78,5 @@ public record IamProperties(
             @DefaultValue("10") int loginPerAccount,
             @DefaultValue("10") int recoveryPerIp,
             @DefaultValue("5") int emailPerAddress,
-            @DefaultValue("120") int tokenPerClient) {}
+            @DefaultValue("600") int tokenPerIp) {}
 }

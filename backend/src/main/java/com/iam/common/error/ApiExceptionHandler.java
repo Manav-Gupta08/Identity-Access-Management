@@ -100,6 +100,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private static ResponseEntity<ProblemDetail> respond(ErrorCode code, String detail, Map<String, Object> props) {
-        return ResponseEntity.status(code.status()).body(ProblemWriter.problem(code, detail, props));
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(code.status());
+        Object retryAfter = props.get(ApiException.RETRY_AFTER);
+        if (retryAfter != null) {
+            response.header(HttpHeaders.RETRY_AFTER, retryAfter.toString());
+        }
+        return response.body(ProblemWriter.problem(code, detail, props));
     }
 }

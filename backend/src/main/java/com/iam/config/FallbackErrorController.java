@@ -1,6 +1,8 @@
-package com.iam.common.error;
+package com.iam.config;
 
 import com.iam.authorization.PublicEndpoint;
+import com.iam.common.error.ErrorCode;
+import com.iam.common.error.ProblemWriter;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;

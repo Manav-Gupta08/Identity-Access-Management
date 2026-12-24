@@ -7,6 +7,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenIntrospection;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2ClientAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenIntrospectionAuthenticationToken;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 
 /**
  * Limits token introspection to the caller's own organization. By default any authenticated client could look into
@@ -26,15 +27,17 @@ class TenantIntrospection implements AuthenticationProvider {
     public Authentication authenticate(Authentication authentication) {
         OAuth2TokenIntrospectionAuthenticationToken request =
                 (OAuth2TokenIntrospectionAuthenticationToken) authentication;
-        if (request.getPrincipal() instanceof OAuth2ClientAuthenticationToken caller
-                && caller.isAuthenticated()
-                && caller.getRegisteredClient() != null) {
+        RegisteredClient client =
+                request.getPrincipal() instanceof OAuth2ClientAuthenticationToken caller && caller.isAuthenticated()
+                        ? caller.getRegisteredClient()
+                        : null;
+        if (client != null) {
             OAuth2Authorization grant = grants.findByToken(request.getToken(), null);
             UUID owner = grant == null ? null : grant.getAttribute(GrantStore.ORGANIZATION_ATTRIBUTE);
-            if (owner != null && !owner.equals(ClientMetadata.organizationId(caller.getRegisteredClient()))) {
+            if (owner != null && !owner.equals(ClientMetadata.organizationId(client))) {
                 return new OAuth2TokenIntrospectionAuthenticationToken(
                         request.getToken(),
-                        caller,
+                        (Authentication) request.getPrincipal(),
                         OAuth2TokenIntrospection.builder().build());
             }
         }

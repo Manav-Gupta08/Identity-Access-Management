@@ -11,16 +11,20 @@ import com.iam.common.persistence.Times;
 import com.iam.common.security.ActorType;
 import com.iam.common.security.AuthMethod;
 import com.iam.common.tenancy.SystemTransactional;
+import java.security.MessageDigest;
 import java.security.Principal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -33,8 +37,10 @@ import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.core.OAuth2Token;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationCode;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
@@ -80,14 +86,21 @@ class GrantStore implements OAuth2AuthorizationService {
     private final ClientDirectory clients;
     private final GrantRevocation revocation;
     private final AuditService audit;
+    private final Clock clock;
 
     GrantStore(
-            JdbcClient jdbc, JsonMapper json, ClientDirectory clients, GrantRevocation revocation, AuditService audit) {
+            JdbcClient jdbc,
+            JsonMapper json,
+            ClientDirectory clients,
+            GrantRevocation revocation,
+            AuditService audit,
+            Clock clock) {
         this.jdbc = jdbc;
         this.json = json;
         this.clients = clients;
         this.revocation = revocation;
         this.audit = audit;
+        this.clock = clock;
     }
 
     /** The parts of an authorization request needed later in the flow. */
@@ -281,6 +294,9 @@ class GrantStore implements OAuth2AuthorizationService {
             reportReuse(found.grantId());
             return null;
         }
+        if (!"ACTIVE".equals(found.status())) {
+            return null;
+        }
         return jdbc.sql(SELECT + "g.id = :id AND g.revoked_at IS NULL")
                 .param("id", found.grantId())
                 .query((rs, n) -> map(rs, token, hash))
@@ -363,7 +379,7 @@ class GrantStore implements OAuth2AuthorizationService {
             return;
         }
         boolean invalidated = rs.getBoolean("access_token_invalidated");
-        Map<String, Object> claims = json.readValue(rs.getString("access_token_claims"), JSON_OBJECT);
+        Map<String, Object> claims = readClaims(rs.getString("access_token_claims"));
         grant.token(
                 new OAuth2AccessToken(
                         OAuth2AccessToken.TokenType.BEARER,
@@ -383,7 +399,7 @@ class GrantStore implements OAuth2AuthorizationService {
             return;
         }
         boolean invalidated = rs.getBoolean("id_token_invalidated");
-        Map<String, Object> claims = json.readValue(rs.getString("id_token_claims"), JSON_OBJECT);
+        Map<String, Object> claims = readClaims(rs.getString("id_token_claims"));
         grant.token(
                 new OidcIdToken(
                         values.of(hash),
@@ -413,7 +429,7 @@ class GrantStore implements OAuth2AuthorizationService {
     private record TokenValues(String presented, byte[] presentedHash) {
 
         String of(byte[] hash) {
-            return presentedHash != null && Arrays.equals(hash, presentedHash)
+            return presentedHash != null && MessageDigest.isEqual(hash, presentedHash)
                     ? presented
                     : PLACEHOLDER + HexFormat.of().formatHex(hash);
         }
@@ -451,25 +467,42 @@ class GrantStore implements OAuth2AuthorizationService {
                 .build();
     }
 
-    /** Instants become epoch seconds, the form they have inside a JWT and one Spring reads back correctly. */
+    /** Times are stored as epoch seconds, the form they have inside a JWT. */
     private String claims(OAuth2Authorization.Token<?> token) {
         if (token == null) {
             return null;
         }
+        Map<String, Object> claims = Objects.requireNonNullElse(token.getClaims(), Map.of());
         Map<String, Object> plain = new LinkedHashMap<>();
-        if (token.getClaims() != null) {
-            token.getClaims()
-                    .forEach((name, value) ->
-                            plain.put(name, value instanceof Instant instant ? instant.getEpochSecond() : value));
-        }
+        claims.forEach((name, value) -> plain.put(name, toEpochSeconds(value)));
         return json.writeValueAsString(plain);
     }
 
-    private static Instant expiry(OAuth2Authorization.Token<?>... tokens) {
+    private static Object toEpochSeconds(Object value) {
+        return switch (value) {
+            case Instant instant -> instant.getEpochSecond();
+            case Date date -> date.toInstant().getEpochSecond();
+            default -> value;
+        };
+    }
+
+    /** Spring casts these claims without converting them, so each needs exactly the type it was created with. */
+    private Map<String, Object> readClaims(String stored) {
+        Map<String, Object> claims = json.readValue(stored, JSON_OBJECT);
+        for (String name : List.of(JwtClaimNames.IAT, JwtClaimNames.EXP, JwtClaimNames.NBF)) {
+            claims.computeIfPresent(name, (key, value) -> Instant.ofEpochSecond(((Number) value).longValue()));
+        }
+        claims.computeIfPresent(
+                IdTokenClaimNames.AUTH_TIME,
+                (key, value) -> Date.from(Instant.ofEpochSecond(((Number) value).longValue())));
+        return claims;
+    }
+
+    private Instant expiry(OAuth2Authorization.Token<?>... tokens) {
         return Arrays.stream(tokens)
                 .filter(token -> token != null && token.getToken().getExpiresAt() != null)
                 .map(token -> token.getToken().getExpiresAt())
                 .max(Instant::compareTo)
-                .orElseGet(() -> Instant.now().plus(CONSENT_LIFETIME));
+                .orElseGet(() -> clock.instant().plus(CONSENT_LIFETIME));
     }
 }

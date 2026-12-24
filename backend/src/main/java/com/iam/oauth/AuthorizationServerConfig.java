@@ -2,7 +2,9 @@ package com.iam.oauth;
 
 import com.iam.application.ClientSecrets;
 import com.iam.common.config.IamProperties;
+import com.iam.common.error.ProblemWriter;
 import com.iam.common.web.EphemeralStore;
+import com.iam.common.web.RateLimiter;
 import com.iam.session.SessionAuthenticationFilter;
 import com.iam.session.SessionAuthenticator;
 import com.iam.session.SessionCookies;
@@ -78,6 +80,11 @@ class AuthorizationServerConfig {
     }
 
     @Bean
+    SessionRegistry sessionRegistry() {
+        return new NoSessionRegistry();
+    }
+
+    @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     SecurityFilterChain authorizationServerChain(
             HttpSecurity http,
@@ -93,11 +100,13 @@ class AuthorizationServerConfig {
             AuthorizationRequestFilter.Requirements requirements,
             EphemeralStore ephemeral,
             StringRedisTemplate redis,
+            RateLimiter rateLimiter,
+            ProblemWriter problems,
+            IamProperties properties,
             Clock clock)
             throws Exception {
         OAuth2TokenSingleUseRegistry singleUse = new OAuth2TokenSingleUseRegistry(new SingleUseTokenCache(redis));
         OAuth2AuthorizationServerConfigurer server = new OAuth2AuthorizationServerConfigurer();
-        http.setSharedObject(SessionRegistry.class, new NoSessionRegistry());
         http.securityMatcher(server.getEndpointsMatcher())
                 .with(
                         server,
@@ -117,10 +126,19 @@ class AuthorizationServerConfig {
                                 .oidc(oidc -> oidc.userInfoEndpoint(
                                                 endpoint -> endpoint.userInfoMapper(claims::userInfo))
                                         .logoutEndpoint(endpoint -> endpoint.logoutResponseHandler(logoutResponse))))
-                .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                .authorizeHttpRequests(requests -> requests
+                        // The endpoint answers unauthenticated requests itself, with errors the client understands.
+                        .requestMatchers(AuthorizationRequestFilter.ENDPOINT)
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
                 .cors(configurer -> configurer.configurationSource(cors))
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
+                .addFilterBefore(
+                        new TokenRequestLimiter(
+                                rateLimiter, problems, properties.rateLimits().tokenPerIp()),
+                        SecurityContextHolderFilter.class)
                 .addFilterAfter(
                         new SessionAuthenticationFilter(authenticator, cookies), SecurityContextHolderFilter.class)
                 .addFilterAfter(

@@ -2,7 +2,6 @@ package com.iam.common.web;
 
 import com.iam.common.crypto.Hashing;
 import com.iam.common.error.ApiException;
-import com.iam.common.error.ErrorCode;
 import java.util.HexFormat;
 import java.util.List;
 import org.slf4j.Logger;
@@ -52,7 +51,7 @@ public class RateLimiter {
     public void check(String action, Object subject, int perMinute) {
         long retryAfter = tryAcquire(action, subject, perMinute);
         if (retryAfter > 0) {
-            throw new ApiException(ErrorCode.RATE_LIMITED).with("retryAfterSeconds", retryAfter);
+            throw ApiException.rateLimited(retryAfter);
         }
     }
 

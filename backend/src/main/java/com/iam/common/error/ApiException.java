@@ -11,6 +11,8 @@ public class ApiException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    static final String RETRY_AFTER = "retryAfterSeconds";
+
     private final ErrorCode code;
     private final transient Map<String, Object> properties = new LinkedHashMap<>();
 
@@ -21,6 +23,11 @@ public class ApiException extends RuntimeException {
     public ApiException(ErrorCode code, String detail) {
         super(detail);
         this.code = code;
+    }
+
+    /** @param retryAfterSeconds also sent as the standard {@code Retry-After} header */
+    public static ApiException rateLimited(long retryAfterSeconds) {
+        return new ApiException(ErrorCode.RATE_LIMITED).with(RETRY_AFTER, retryAfterSeconds);
     }
 
     public static ApiException notFound(String what) {
