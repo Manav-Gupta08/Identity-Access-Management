@@ -1,0 +1,25 @@
+local-notes.txt
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Backend
+target/
+*.class
+*.log
+
+# Frontend
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
