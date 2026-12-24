@@ -1,0 +1,123 @@
+spring:
+  application:
+    name: iam
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${IAM_DB_URL:jdbc:postgresql://localhost:5432/iam}
+    username: iam_app
+    password: ${IAM_DB_APP_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${IAM_DB_POOL_SIZE:20}
+      connection-timeout: 5000
+      data-source-properties:
+        prepareThreshold: 3
+        reWriteBatchedInserts: true
+        ApplicationName: iam
+  flyway:
+    user: iam_owner
+    password: ${IAM_DB_OWNER_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+          time_zone: UTC
+        order_inserts: true
+        order_updates: true
+  data:
+    redis:
+      url: ${IAM_REDIS_URL:redis://localhost:6379}
+      timeout: 2s
+      connect-timeout: 2s
+  mail:
+    host: ${IAM_SMTP_HOST:localhost}
+    port: ${IAM_SMTP_PORT:1025}
+    username: ${IAM_SMTP_USERNAME:}
+    password: ${IAM_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${IAM_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${IAM_SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-unknown-properties: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: native
+  compression:
+    enabled: true
+    mime-types: application/json,application/problem+json
+    min-response-size: 2KB
+  error:
+    include-message: never
+    include-stacktrace: never
+  servlet:
+    session:
+      timeout: 1m
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${iam.cookies.secure}
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,redis
+  health:
+    mail:
+      enabled: false
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi
+  packages-to-scan: com.iam
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:ecs}
+  level:
+    com.iam: INFO
+
+iam:
+  public-url: ${IAM_PUBLIC_URL:http://localhost:8080}
+  cookies:
+    secure: ${IAM_COOKIES_SECURE:true}
+  crypto:
+    encryption-key: ${IAM_ENCRYPTION_KEY:}
+    hmac-key: ${IAM_HMAC_KEY:}
+  registration:
+    organizations-enabled: ${IAM_REGISTRATION_ENABLED:true}
+  bootstrap:
+    owner-email: ${IAM_BOOTSTRAP_OWNER_EMAIL:}
+    owner-name: ${IAM_BOOTSTRAP_OWNER_NAME:Administrator}
+    organization-name: ${IAM_BOOTSTRAP_ORGANIZATION_NAME:Default organization}
+    organization-slug: ${IAM_BOOTSTRAP_ORGANIZATION_SLUG:default}
+  mail:
+    from: ${IAM_MAIL_FROM:no-reply@iam.local}

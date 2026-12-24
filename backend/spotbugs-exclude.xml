@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter xmlns="https://github.com/spotbugs/filter/3.0.0">
+  <!-- Records and constructor-injected beans share references on purpose. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- Every SQL string is assembled from constants in the same class; all values are bound as parameters. -->
+  <Match>
+    <Bug pattern="SQL_INJECTION_SPRING_JDBC"/>
+  </Match>
+  <!-- Reports the mere existence of a Spring endpoint. -->
+  <Match>
+    <Bug pattern="SPRING_ENDPOINT"/>
+  </Match>
+</FindBugsFilter>
