@@ -1,10 +1,11 @@
 #!/bin/sh
 # Writes the local configuration from .env.example, with random secrets. Never overwrites it.
+# usage: setup.sh [absolute path of the file to write]
 set -eu
 
 cd "$(dirname "$0")/.."
 example=.env.example
-target=${example%.example}
+target=${1:-${example%.example}}
 
 if [ -e "$target" ]; then
   echo "A local configuration already exists; leaving it unchanged."

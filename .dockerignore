@@ -1,9 +1,10 @@
+# Only what the web image needs is sent to the build.
 *
-!frontend
 !infrastructure/nginx
-frontend/node_modules
-frontend/dist
-frontend/coverage
-frontend/e2e
-frontend/playwright-report
-frontend/test-results
+!frontend/index.html
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/public
+!frontend/src

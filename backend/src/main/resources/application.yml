@@ -119,5 +119,8 @@ iam:
     owner-name: ${IAM_BOOTSTRAP_OWNER_NAME:Administrator}
     organization-name: ${IAM_BOOTSTRAP_ORGANIZATION_NAME:Default organization}
     organization-slug: ${IAM_BOOTSTRAP_ORGANIZATION_SLUG:default}
+  rate-limits:
+    login-per-ip: ${IAM_LOGINS_PER_ADDRESS:30}
+    recovery-per-ip: ${IAM_RECOVERIES_PER_ADDRESS:10}
   mail:
     from: ${IAM_MAIL_FROM:no-reply@iam.local}
