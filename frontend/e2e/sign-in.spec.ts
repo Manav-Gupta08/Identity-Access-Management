@@ -43,7 +43,7 @@ test('signing in returns to the page that was asked for', async ({ page, organiz
 
   await page.getByRole('link', { name: 'Sessions' }).click()
   await expect(heading(page, 'Sessions')).toBeVisible()
-  await page.getByRole('button', { name: 'Sign out' }).last().click()
+  await page.getByRole('complementary').getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL('/login')
   await expect(heading(page, 'Sign in')).toBeVisible()
   await page.goBack()
