@@ -29,6 +29,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # The first job to finish saves the cache, so only the one that needs the most may do it.
           cache: maven
       # PostgreSQL is part of the runner; the tests start instances of their own.
       - run: sudo apt-get update --quiet=2 && sudo apt-get install --yes --quiet=2 redis-server
@@ -57,6 +58,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+          cache-read-only: true
       - run: mvn --batch-mode --no-transfer-progress spotless:check compile spotbugs:check
         working-directory: backend
 
@@ -102,6 +104,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+          cache-read-only: true
       - name: Install the services the platform needs
         run: |
           sudo apt-get update --quiet=2
@@ -140,6 +143,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+          cache-read-only: true
       # Maven inherits most versions, so the scan reads the resolved list instead of the manifest.
       - run: mvn --batch-mode --no-transfer-progress cyclonedx:makeBom
         working-directory: backend
