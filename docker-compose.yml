@@ -23,7 +23,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     # Holds only counters, challenges and caches. Evicting any of them early would weaken a limit,
     # so writes fail when memory runs out instead.
     command: >-
