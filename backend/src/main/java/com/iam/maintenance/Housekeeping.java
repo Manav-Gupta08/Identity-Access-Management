@@ -3,6 +3,7 @@ package com.iam.maintenance;
 import com.iam.audit.AuditRetention;
 import com.iam.identity.AccountService;
 import com.iam.membership.DormantMembers;
+import com.iam.notification.MailDispatcher;
 import com.iam.oauth.OAuthMaintenance;
 import com.iam.session.SessionService;
 import java.util.function.IntSupplier;
@@ -23,6 +24,7 @@ class Housekeeping {
     private final SessionService sessions;
     private final AccountService accounts;
     private final OAuthMaintenance oauth;
+    private final MailDispatcher mail;
     private final DormantMembers dormant;
     private final AuditRetention retention;
 
@@ -30,11 +32,13 @@ class Housekeeping {
             SessionService sessions,
             AccountService accounts,
             OAuthMaintenance oauth,
+            MailDispatcher mail,
             DormantMembers dormant,
             AuditRetention retention) {
         this.sessions = sessions;
         this.accounts = accounts;
         this.oauth = oauth;
+        this.mail = mail;
         this.dormant = dormant;
         this.retention = retention;
     }
@@ -45,6 +49,7 @@ class Housekeeping {
         run("remove expired sessions", sessions::purgeExpired);
         run("remove expired grants", oauth::purgeGrants);
         run("remove expired email links", accounts::purgeTokens);
+        run("give up on undeliverable mail", mail::removeExpired);
         run("suspend dormant members", dormant::suspend);
         run("apply audit retention", retention::apply);
     }

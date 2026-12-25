@@ -4,7 +4,7 @@ import com.iam.common.config.IamProperties;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,45 +12,71 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.util.HtmlUtils;
+import tools.jackson.core.JacksonException;
 
 /**
- * Delivers mail after the transaction that asked for it commits, away from the request thread. Response times
- * therefore do not reveal whether an address has an account.
+ * Sends mail once the transaction that asked for it has committed, away from the request thread. Response times
+ * therefore do not reveal whether an address has an account. What cannot be sent at once is tried again until it
+ * expires.
  */
 @Component
-class MailDispatcher {
+public class MailDispatcher {
 
     private static final Logger log = LoggerFactory.getLogger(MailDispatcher.class);
-    private static final int ATTEMPTS = 3;
-    private static final Duration BACKOFF = Duration.ofSeconds(2);
 
+    /** Published when a message has been put into the outbox. */
+    record Added(UUID id) {}
+
+    private final Outbox outbox;
     private final JavaMailSender sender;
     private final String from;
 
-    MailDispatcher(JavaMailSender sender, IamProperties properties) {
+    MailDispatcher(Outbox outbox, JavaMailSender sender, IamProperties properties) {
+        this.outbox = outbox;
         this.sender = sender;
         this.from = properties.mail().from();
     }
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    void dispatch(MailMessage message) throws InterruptedException {
-        for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
-            try {
-                sender.send(render(message));
-                return;
-            } catch (MailException | MessagingException ex) {
-                if (attempt == ATTEMPTS) {
-                    log.error("Giving up on mail '{}' after {} attempts", message.subject(), ATTEMPTS, ex);
-                } else {
-                    Thread.sleep(BACKOFF.multipliedBy(attempt));
-                }
-            }
+    void sendNow(Added added) {
+        outbox.claim(added.id()).ifPresent(this::send);
+    }
+
+    /**
+     * Picks up what an earlier attempt, or an instance that no longer runs, left behind. A failure ends the round:
+     * while the mail server is down there is no point in trying every message.
+     */
+    @Scheduled(initialDelayString = "PT15S", fixedDelayString = "PT15S")
+    void sendDue() {
+        boolean sent;
+        do {
+            sent = outbox.claim(null).map(this::send).orElse(false);
+        } while (sent);
+    }
+
+    public int removeExpired() {
+        int removed = outbox.removeExpired();
+        if (removed > 0) {
+            log.error("Messages given up because the mail server did not accept them in time: {}", removed);
         }
+        return removed;
+    }
+
+    private boolean send(Outbox.Claimed mail) {
+        try {
+            sender.send(render(outbox.open(mail)));
+        } catch (MailException | MessagingException | IllegalStateException | JacksonException ex) {
+            log.warn("Attempt {} to send message {} failed", mail.attempt(), mail.id(), ex);
+            return false;
+        }
+        outbox.remove(mail.id());
+        return true;
     }
 
     private MimeMessage render(MailMessage message) throws MessagingException {

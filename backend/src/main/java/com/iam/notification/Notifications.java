@@ -13,10 +13,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class Notifications {
 
+    private final Outbox outbox;
     private final ApplicationEventPublisher events;
     private final String baseUrl;
 
-    public Notifications(ApplicationEventPublisher events, IamProperties properties) {
+    Notifications(Outbox outbox, ApplicationEventPublisher events, IamProperties properties) {
+        this.outbox = outbox;
         this.events = events;
         this.baseUrl = properties.publicUrl().toString();
     }
@@ -39,7 +41,7 @@ public class Notifications {
                 "You already have an account",
                 List.of(
                         "Hi " + name + ",",
-                        "Someone tried to register with this address, but it already has an account. If that was you,"
+                        "Someone tried to use this address for another account, but it already has one. If that was you,"
                                 + " sign in, or reset your password if you no longer remember it."),
                 "Sign in",
                 "/login",
@@ -128,6 +130,7 @@ public class Notifications {
     }
 
     private void send(String to, String subject, List<String> paragraphs, String label, String path, String footnote) {
-        events.publishEvent(new MailMessage(to, subject, paragraphs, label, baseUrl + path, footnote));
+        MailMessage message = new MailMessage(to, subject, paragraphs, label, baseUrl + path, footnote);
+        events.publishEvent(new MailDispatcher.Added(outbox.add(message)));
     }
 }
