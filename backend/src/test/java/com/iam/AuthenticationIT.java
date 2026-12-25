@@ -60,13 +60,17 @@ class AuthenticationIT extends IntegrationTest {
     @Test
     void oneSourceCannotKeepGuessing() {
         Browser guesser = browser();
-        Response last = null;
-        for (int i = 0; i < 31; i++) {
+        Response last;
+        int guesses = 0;
+        do {
             last = guesser.post("/api/v1/auth/login", Map.of("email", randomEmail(), "password", "guess"));
-        }
+            guesses++;
+        } while (last.status() == 401 && guesses < 60);
 
         assertThat(last.code()).isEqualTo("rate_limited");
         assertThat(last.header("Retry-After")).isNotNull();
+        // Thirty a minute, and a few more if the next minute starts in between.
+        assertThat(guesses).isGreaterThan(30);
     }
 
     @Test
