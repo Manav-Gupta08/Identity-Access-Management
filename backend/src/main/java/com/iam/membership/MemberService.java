@@ -183,7 +183,7 @@ public class MemberService {
         AccessContext access = CurrentAccess.require();
         Membership membership = require(userId);
         if (userId.equals(access.actorId())) {
-            throw authorization.deny(access, Permissions.USERS_UPDATE, userId.toString(), "self_administration");
+            throw authorization.denied(access, Permissions.USERS_UPDATE, userId.toString(), "self_administration");
         }
         assignments.requireAuthorityOver(membership.getId());
         return new Target(membership, directory.get(userId));

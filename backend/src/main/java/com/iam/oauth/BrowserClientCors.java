@@ -1,7 +1,8 @@
 package com.iam.oauth;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.LoadingCache;
+import com.iam.common.persistence.Caches;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.time.Duration;
@@ -22,16 +23,20 @@ class BrowserClientCors implements CorsConfigurationSource {
     private static final Set<String> CLIENT_ENDPOINTS = Set.of("/oauth2/token", "/oauth2/revoke", "/userinfo");
     private static final Boolean KEY = Boolean.TRUE;
 
-    private final LoadingCache<Boolean, Set<String>> origins;
+    private final Cache<Boolean, Set<String>> origins =
+            Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(1)).build();
+    private final ClientDirectory clients;
 
     BrowserClientCors(ClientDirectory clients) {
-        this.origins = Caffeine.newBuilder()
-                .expireAfterWrite(Duration.ofMinutes(1))
-                .build(key -> clients.publicClientRedirects().stream()
-                        .map(URI::create)
-                        .filter(uri -> uri.getHost() != null)
-                        .map(uri -> uri.getScheme() + "://" + uri.getAuthority())
-                        .collect(Collectors.toUnmodifiableSet()));
+        this.clients = clients;
+    }
+
+    private Set<String> origins() {
+        return clients.publicClientRedirects().stream()
+                .map(URI::create)
+                .filter(uri -> uri.getHost() != null)
+                .map(uri -> uri.getScheme() + "://" + uri.getAuthority())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override
@@ -45,7 +50,7 @@ class BrowserClientCors implements CorsConfigurationSource {
             return cors;
         }
         if (CLIENT_ENDPOINTS.contains(path)) {
-            cors.setAllowedOrigins(List.copyOf(origins.get(KEY)));
+            cors.setAllowedOrigins(List.copyOf(Caches.get(origins, KEY, key -> origins())));
             cors.setAllowedMethods(List.of("GET", "POST"));
             cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
             return cors;

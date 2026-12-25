@@ -32,6 +32,9 @@ import tools.jackson.databind.node.ObjectNode;
             "management.server.port=0",
             "logging.structured.format.console=",
             "logging.level.com.iam.access=warn",
+            // Nothing may need a second connection while holding one: with enough requests at once, all would wait for
+            // each other. With a single connection such code fails every time instead of under load.
+            "spring.datasource.hikari.maximum-pool-size=1",
             // Lets tests pretend to come from different addresses.
             "server.tomcat.remoteip.internal-proxies=127.0.0.0/8,::1/128"
         })

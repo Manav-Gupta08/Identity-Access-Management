@@ -63,13 +63,19 @@ public class SessionAuthenticator {
                 .optional();
         row.filter(found -> found.lastActiveAt().plus(TOUCH_INTERVAL).isBefore(clock.instant()))
                 .ifPresent(found -> sessions.touch(found.context().sessionId(), ipAddress));
-        return row.map(Row::context);
+        return row.map(Row::context).map(this::withPermissions);
+    }
+
+    /**
+     * Only after the session was read and its connection given back, because this may need a connection as well. If each
+     * of many requests kept one while waiting for a second, none would ever be free.
+     */
+    private AccessContext withPermissions(AccessContext context) {
+        EffectiveAccess access = effectiveAccess.resolve(context.membershipId(), context.authzVersion());
+        return context.granting(access.roles(), access.permissions());
     }
 
     private Row map(ResultSet rs) throws SQLException {
-        UUID membershipId = rs.getObject("membership_id", UUID.class);
-        long authzVersion = rs.getLong("authz_version");
-        EffectiveAccess access = effectiveAccess.resolve(membershipId, authzVersion);
         AccessContext context = new AccessContext(
                 ActorType.USER,
                 rs.getObject("user_id", UUID.class),
@@ -77,11 +83,11 @@ public class SessionAuthenticator {
                 rs.getString("display_name"),
                 rs.getObject("organization_id", UUID.class),
                 rs.getString("organization_slug"),
-                authzVersion,
-                membershipId,
+                rs.getLong("authz_version"),
+                rs.getObject("membership_id", UUID.class),
                 rs.getObject("session_id", UUID.class),
-                access.roles(),
-                access.permissions(),
+                Set.of(),
+                Set.of(),
                 rs.getInt("assurance_level"),
                 enums(rs, "auth_methods", AuthMethod.class),
                 enums(rs, "required_actions", RequiredAction.class),

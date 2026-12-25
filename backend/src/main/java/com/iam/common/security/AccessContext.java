@@ -39,6 +39,31 @@ public record AccessContext(
 
     public static final String OWNER_ROLE = "OWNER";
 
+    /** The same person or client, holding these roles and permissions. */
+    public AccessContext granting(Set<String> grantedRoles, Set<String> grantedPermissions) {
+        return new AccessContext(
+                actorType,
+                actorId,
+                actorLabel,
+                displayName,
+                organizationId,
+                organizationSlug,
+                authzVersion,
+                membershipId,
+                sessionId,
+                grantedRoles,
+                grantedPermissions,
+                assuranceLevel,
+                authMethods,
+                requiredActions,
+                authenticatedAt,
+                reauthenticatedAt,
+                stepUpWindow,
+                jobTitle,
+                department,
+                attributes);
+    }
+
     public boolean has(String permission) {
         return permissions.contains(permission);
     }

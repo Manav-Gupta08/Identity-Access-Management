@@ -35,7 +35,7 @@ public class AuditService {
         insert(event);
     }
 
-    /** Records an event that must survive even when the caller's transaction rolls back, such as a denial. */
+    /** Records an event on its own. Not for use inside a transaction, which would hold a second connection. */
     @SystemTransactional(propagation = Propagation.REQUIRES_NEW)
     public void recordIndependently(AuditEvent event) {
         insert(event);

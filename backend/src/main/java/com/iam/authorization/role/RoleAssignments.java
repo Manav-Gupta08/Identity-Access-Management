@@ -55,7 +55,7 @@ public class RoleAssignments {
         AccessContext access = CurrentAccess.require();
         UUID organizationId = access.organizationId();
         if (subject.userId().equals(access.actorId())) {
-            throw authorization.deny(
+            throw authorization.denied(
                     access, Permissions.ROLES_ASSIGN, subject.userId().toString(), "self_assignment");
         }
         // Taking the row lock on the organization first serialises concurrent changes, so two owners cannot

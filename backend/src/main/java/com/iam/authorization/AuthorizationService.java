@@ -3,7 +3,6 @@ package com.iam.authorization;
 import com.iam.audit.AuditEvent;
 import com.iam.audit.AuditEventType;
 import com.iam.audit.AuditEventType.Result;
-import com.iam.audit.AuditService;
 import com.iam.authorization.engine.AttributeSource;
 import com.iam.authorization.engine.PolicyEngine;
 import com.iam.authorization.engine.PolicyEngine.Outcome;
@@ -23,12 +22,10 @@ import org.springframework.stereotype.Service;
 public class AuthorizationService {
 
     private final PolicyRepository policies;
-    private final AuditService audit;
     private final Clock clock;
 
-    public AuthorizationService(PolicyRepository policies, AuditService audit, Clock clock) {
+    public AuthorizationService(PolicyRepository policies, Clock clock) {
         this.policies = policies;
-        this.audit = audit;
         this.clock = clock;
     }
 
@@ -40,14 +37,14 @@ public class AuthorizationService {
     public AccessContext require(String permission, String resourceId) {
         AccessContext access = CurrentAccess.require();
         if (!access.has(permission)) {
-            throw deny(access, permission, resourceId, "missing_permission");
+            throw denied(access, permission, resourceId, "missing_permission");
         }
         AttributeSource attributes = AttributeSource.forManagement(
                 access, permission, resourceId, RequestMetadata.current().ipAddress(), clock.instant());
         Outcome outcome = PolicyEngine.evaluateDenials(
                 policies.enabledPolicies(access.organizationId(), access.authzVersion()), attributes);
         if (!outcome.allowed()) {
-            throw deny(access, permission, resourceId, "policy:" + outcome.decidingPolicy());
+            throw denied(access, permission, resourceId, "policy:" + outcome.decidingPolicy());
         }
         return access;
     }
@@ -68,7 +65,7 @@ public class AuthorizationService {
         TreeSet<String> beyond = new TreeSet<>(permissions);
         beyond.removeAll(access.permissions());
         if (!beyond.isEmpty()) {
-            throw deny(access, Permissions.ROLES_ASSIGN, null, "escalation:" + String.join(",", beyond));
+            throw denied(access, Permissions.ROLES_ASSIGN, null, "escalation:" + String.join(",", beyond));
         }
     }
 
@@ -76,17 +73,16 @@ public class AuthorizationService {
     public void requireOwner() {
         AccessContext access = CurrentAccess.require();
         if (!access.isOwner()) {
-            throw deny(access, Permissions.ROLES_ASSIGN, null, "owner_only");
+            throw denied(access, Permissions.ROLES_ASSIGN, null, "owner_only");
         }
     }
 
-    /** Records the refusal and returns the exception to throw. */
-    public ApiException deny(AccessContext access, String permission, String resourceId, String reason) {
-        audit.recordIndependently(AuditEvent.of(AuditEventType.ACCESS_DENIED)
+    /** The exception that refuses something and has the refusal recorded in the audit log. */
+    public ApiException denied(AccessContext access, String permission, String resourceId, String reason) {
+        return new AuthorizationDenied(AuditEvent.of(AuditEventType.ACCESS_DENIED)
                 .organization(access.organizationId())
                 .target("PERMISSION", resourceId, permission)
                 .result(Result.DENIED)
                 .with("reason", reason));
-        return new ApiException(ErrorCode.ACCESS_DENIED);
     }
 }

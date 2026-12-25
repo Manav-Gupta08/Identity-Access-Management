@@ -35,6 +35,9 @@ cd ..
 Integration and browser tests start their own PostgreSQL and Redis on free ports and remove them afterwards. They need
 the programs to be installed, not running.
 
+In the integration tests the platform has a single database connection. Code that needs a second one while it holds the
+first would bring everything to a halt under load; here it fails every time.
+
 Browser tests need Chromium once: `cd frontend && npx playwright install chromium`.
 
 `mvn verify` also writes a JaCoCo coverage report. Unit and integration tests together execute about 89 percent of the

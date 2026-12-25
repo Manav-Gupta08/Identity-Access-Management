@@ -2,6 +2,7 @@ package com.iam.authorization;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.iam.common.persistence.Caches;
 import com.iam.common.persistence.PgArrays;
 import com.iam.common.tenancy.SystemTransactional;
 import java.time.Duration;
@@ -32,7 +33,7 @@ public class EffectiveAccessResolver {
     }
 
     public EffectiveAccess resolve(UUID membershipId, long authzVersion) {
-        return cache.get(new Key(membershipId, authzVersion), key -> loader.load(membershipId));
+        return Caches.get(cache, new Key(membershipId, authzVersion), key -> loader.load(membershipId));
     }
 
     /** Reads past the cache, for callers that do not have the current version at hand. */

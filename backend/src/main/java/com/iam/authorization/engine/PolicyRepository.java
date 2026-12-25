@@ -3,6 +3,7 @@ package com.iam.authorization.engine;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.iam.authorization.engine.AccessPolicyRule.Effect;
+import com.iam.common.persistence.Caches;
 import com.iam.common.persistence.PgArrays;
 import com.iam.common.tenancy.SystemTransactional;
 import java.time.Duration;
@@ -34,7 +35,7 @@ public class PolicyRepository {
 
     /** @param authzVersion the version read together with the caller's session, so a hit costs no query */
     public List<AccessPolicyRule> enabledPolicies(UUID organizationId, long authzVersion) {
-        return cache.get(new Key(organizationId, authzVersion), key -> loader.load(organizationId));
+        return Caches.get(cache, new Key(organizationId, authzVersion), key -> loader.load(organizationId));
     }
 
     /** Separate bean so the transaction opens only on a cache miss. */

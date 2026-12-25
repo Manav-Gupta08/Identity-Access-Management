@@ -46,6 +46,8 @@ scripts                                      build, start, development, demo dat
   `ArchitectureTest` fails.
 - Use `@Transactional` for anything in an organization. `@SystemTransactional` sees all tenants, so it needs a good
   reason and an explicit condition on the organization or person.
+- Never ask for a second database connection while holding one, for example by loading something inside a row mapper or
+  with `REQUIRES_NEW` inside a transaction. The integration tests run on a single connection, so such code fails there.
 - Take the organization from `CurrentAccess`, never from a parameter.
 - Take the time from the injected `Clock`.
 - Send mail through `Notifications` inside the transaction that causes it.
