@@ -56,6 +56,17 @@ public class MemberDirectory {
             JOIN users u ON u.id = m.user_id
             """;
 
+    private static final String MATCHING = """
+            FROM organization_memberships m
+            JOIN users u ON u.id = m.user_id
+            WHERE m.organization_id = :organizationId
+              AND (cast(:search AS text) IS NULL OR u.email ILIKE :search
+                   OR u.display_name ILIKE :search OR m.department ILIKE :search)
+              AND (cast(:mfa AS boolean) IS NULL OR u.mfa_enabled = :mfa)
+              AND (cast(:roleId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM user_roles ur
+                   WHERE ur.membership_id = m.id AND ur.role_id = :roleId))
+            """;
+
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
@@ -75,23 +86,11 @@ public class MemberDirectory {
             throw ApiException.invalid("sort", "must be one of " + String.join(", ", SORTS.keySet()));
         }
         // The fragments put into the text are constants from this class.
-        List<Row> rows = jdbc.sql("""
-                        WITH matching AS (
-                            SELECT m.id AS membership_id, u.id AS user_id, %s AS sort_key
-                            FROM organization_memberships m
-                            JOIN users u ON u.id = m.user_id
-                            WHERE m.organization_id = :organizationId
-                              AND (cast(:search AS text) IS NULL OR u.email ILIKE :search
-                                   OR u.display_name ILIKE :search OR m.department ILIKE :search)
-                              AND (cast(:status AS text) IS NULL OR %s = :status)
-                              AND (cast(:mfa AS boolean) IS NULL OR u.mfa_enabled = :mfa)
-                              AND (cast(:roleId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM user_roles ur
-                                   WHERE ur.membership_id = m.id AND ur.role_id = :roleId))
-                        ), page AS (
-                            SELECT membership_id, user_id, sort_key, (SELECT count(*) FROM matching) AS total
-                            FROM matching ORDER BY sort_key %s, user_id LIMIT :limit OFFSET :offset
-                        )
-                        """.formatted(order.column(), STATUS, order.direction()) + DETAILS
+        List<Row> rows = jdbc.sql("WITH matching AS (SELECT m.id AS membership_id, u.id AS user_id, " + order.column()
+                        + " AS sort_key " + MATCHING + " AND (cast(:status AS text) IS NULL OR " + STATUS
+                        + " = :status)), page AS (SELECT membership_id, user_id, sort_key,"
+                        + " (SELECT count(*) FROM matching) AS total FROM matching ORDER BY sort_key "
+                        + order.direction() + ", user_id LIMIT :limit OFFSET :offset) " + DETAILS
                         + " ORDER BY page.sort_key " + order.direction() + ", page.user_id")
                 .param("organizationId", CurrentAccess.require().organizationId())
                 .param("search", SearchPattern.containing(filter.search()))
