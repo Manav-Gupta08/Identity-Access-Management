@@ -1,6 +1,6 @@
 -- Adds 20,000 members and 500,000 audit events to one organization, for measuring how the platform
 -- behaves at that size. Only for throwaway databases. Run it as the database superuser:
---   docker compose exec -T postgres psql -U postgres -d iam -v slug=northwind < scripts/load-data.sql
+--   psql -h 127.0.0.1 -p 5440 -U postgres -d iam -v slug=northwind -f scripts/load-data.sql
 BEGIN;
 SELECT id AS organization_id FROM organizations WHERE slug = :'slug' \gset
 

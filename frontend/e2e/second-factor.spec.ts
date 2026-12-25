@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import {
+  ageProofs,
   authenticatorCode,
   enterCredentials,
   expect,
@@ -114,14 +115,12 @@ test('a sensitive change asks for the password again once the last proof is old'
   page,
   organization,
 }) => {
-  test.setTimeout(120_000)
   const member = await organization.member('Morgan Member')
-  // The shortest window an organization can choose. Only real time makes a proof old.
-  await organization.changePolicy({ stepUpWindowMinutes: 1 })
   await signIn(page, organization.owner.email)
   await expect(heading(page, organization.name)).toBeVisible()
   await page.goto(`/users/${member.id}`)
-  await page.waitForTimeout(61_000)
+  await expect(page.getByRole('button', { name: 'Assign roles' })).toBeVisible()
+  ageProofs(organization.owner.email)
 
   await page.getByRole('button', { name: 'Assign roles' }).click()
   await page.getByRole('checkbox', { name: 'Administrator' }).check()

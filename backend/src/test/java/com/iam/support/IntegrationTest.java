@@ -2,6 +2,7 @@ package com.iam.support;
 
 import com.iam.support.Browser.Response;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -18,10 +19,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.lifecycle.Startables;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -31,34 +28,27 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @SpringBootTest(
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"management.server.port=0", "logging.structured.format.console="})
+        properties = {
+            "management.server.port=0",
+            "logging.structured.format.console=",
+            "logging.level.com.iam.access=warn",
+            // Lets tests pretend to come from different addresses.
+            "server.tomcat.remoteip.internal-proxies=127.0.0.0/8,::1/128"
+        })
 @Import(IntegrationTest.MailConfiguration.class)
 public abstract class IntegrationTest {
 
     protected static final String PASSWORD = "correct-horse-battery-staple";
     protected static final String ISSUER = "https://id.example.test";
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine")
-            .withDatabaseName("iam")
-            .withEnv("IAM_DB_OWNER_PASSWORD", "owner")
-            .withEnv("IAM_DB_APP_PASSWORD", "app")
-            .withCopyFileToContainer(
-                    MountableFile.forHostPath("../infrastructure/postgres/init-roles.sh", 0755),
-                    "/docker-entrypoint-initdb.d/10-roles.sh")
-            .withCommand("postgres", "-c", "fsync=off", "-c", "full_page_writes=off", "-c", "synchronous_commit=off");
-
-    private static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
-
-    static {
-        Startables.deepStart(POSTGRES, REDIS).join();
-    }
+    private static final LocalServices SERVICES = LocalServices.start();
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.password", () -> "app");
-        registry.add("spring.flyway.password", () -> "owner");
-        registry.add("spring.data.redis.url", () -> "redis://" + REDIS.getHost() + ":" + REDIS.getFirstMappedPort());
+        registry.add("spring.datasource.url", SERVICES::databaseUrl);
+        registry.add("spring.datasource.password", () -> LocalServices.APP_PASSWORD);
+        registry.add("spring.flyway.password", () -> LocalServices.OWNER_PASSWORD);
+        registry.add("spring.data.redis.url", SERVICES::redisUrl);
         registry.add("iam.public-url", () -> ISSUER);
         registry.add("iam.crypto.encryption-key", IntegrationTest::randomKey);
         registry.add("iam.crypto.hmac-key", IntegrationTest::randomKey);
@@ -87,12 +77,12 @@ public abstract class IntegrationTest {
     protected TestMailbox mailbox;
 
     /** Connects as superuser, which row-level security does not apply to. For arranging and checking state only. */
-    protected static final JdbcClient DATABASE = JdbcClient.create(
-            new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+    protected static final JdbcClient DATABASE = JdbcClient.create(new DriverManagerDataSource(
+            SERVICES.databaseUrl(), LocalServices.SUPERUSER, LocalServices.SUPERUSER_PASSWORD));
 
     /** Connects exactly as the application does at runtime. */
     protected static DriverManagerDataSource runtimeDataSource() {
-        return new DriverManagerDataSource(POSTGRES.getJdbcUrl(), "iam_app", "app");
+        return new DriverManagerDataSource(SERVICES.databaseUrl(), "iam_app", LocalServices.APP_PASSWORD);
     }
 
     /** An organization with its signed-in owner. */
@@ -145,9 +135,8 @@ public abstract class IntegrationTest {
 
     /** Adds a signed-in member holding the given organization roles. */
     protected Person newMember(Tenant tenant, String... roleKeys) {
-        List<UUID> roleIds = java.util.Arrays.stream(roleKeys)
-                .map(key -> roleId(tenant, key))
-                .toList();
+        List<UUID> roleIds =
+                Arrays.stream(roleKeys).map(key -> roleId(tenant, key)).toList();
         String email = randomEmail();
         UUID id = UUID.fromString(tenant.owner()
                 .browser()

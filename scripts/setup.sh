@@ -7,10 +7,7 @@ cd "$(dirname "$0")/.."
 example=.env.example
 target=${1:-${example%.example}}
 
-if [ -e "$target" ]; then
-  echo "A local configuration already exists; leaving it unchanged."
-  exit 0
-fi
+if [ -e "$target" ]; then exit 0; fi
 
 umask 077
 draft=$(mktemp "$target.XXXXXX")
@@ -27,4 +24,3 @@ done < "$example" > "$draft"
 mv "$draft" "$target"
 trap - EXIT
 echo "Wrote the local configuration with new random secrets."
-echo "Next: docker compose up --build --wait"

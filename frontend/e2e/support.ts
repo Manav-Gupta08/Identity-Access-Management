@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
@@ -12,7 +12,7 @@ import {
 } from '@playwright/test'
 
 const baseURL = process.env.E2E_URL ?? 'http://localhost:8080'
-const mailbox = process.env.E2E_MAIL ?? 'http://localhost:8025'
+const mailbox = process.env.E2E_MAIL ?? 'http://localhost:5443'
 
 export const PASSWORD = `quiet harbor ${randomUUID().slice(0, 8)}`
 
@@ -116,6 +116,14 @@ export class Organization {
     const policy = await this.api.call<Record<string, unknown>>('GET', '/security-policy')
     await this.api.call('PUT', '/security-policy', { ...policy, ...changes })
   }
+}
+
+/** Makes the last proof of identity old, as if the person had been signed in for a day. */
+export function ageProofs(email: string) {
+  const update = `UPDATE user_sessions SET reauthenticated_at = reauthenticated_at - interval '1 day'
+    WHERE user_id = (SELECT id FROM users WHERE email = '${email}')`
+  const result = execFileSync('psql', ['--no-psqlrc', '--command', update], { encoding: 'utf8' })
+  expect(result.trim()).toMatch(/^UPDATE [1-9]/)
 }
 
 export async function signIn(page: Page, email: string, password = PASSWORD) {

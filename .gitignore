@@ -24,3 +24,6 @@ test-results/
 .vscode/
 *.iml
 .DS_Store
+
+# Local installations
+.local/

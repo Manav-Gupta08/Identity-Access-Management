@@ -1,0 +1,35 @@
+# Runs the platform on a Linux server with systemd. Copy it to /etc/systemd/system, the built package
+# to /opt/iam/iam.jar and the settings to /etc/iam/settings, readable only by root.
+[Unit]
+Description=Identity and Access Management
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/iam/settings
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError -jar /opt/iam/iam.jar
+# The process ends with this status after a regular shutdown.
+SuccessExitStatus=143
+# Longer than the platform's own shutdown phase, so requests in flight can finish.
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+CapabilityBoundingSet=
+LockPersonality=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

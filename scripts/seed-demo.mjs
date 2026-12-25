@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 const { values: options } = parseArgs({
   options: {
     url: { type: 'string', default: 'http://localhost:8080' },
-    mail: { type: 'string', default: 'http://localhost:8025' },
+    mail: { type: 'string', default: 'http://localhost:5443' },
     slug: { type: 'string', default: 'northwind' },
     json: { type: 'boolean', default: false },
   },
