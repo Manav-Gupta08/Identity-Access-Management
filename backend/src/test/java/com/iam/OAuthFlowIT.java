@@ -303,7 +303,9 @@ class OAuthFlowIT extends OAuthIntegrationTest {
         App careful = newApp(tenant, "WEB", applicationSettings(unique("Careful")), client);
         Map<String, String> request = authorizationRequest(careful, "openid profile offline_access");
 
-        Map<String, String> consent = redirectParameters(authorize(user, request));
+        Response asked = authorize(user, request);
+        assertThat(asked.header("Location")).startsWith(ISSUER + "/consent?");
+        Map<String, String> consent = redirectParameters(asked);
         assertThat(consent).containsKeys("client_id", "scope", "state");
         assertThat(user.get("/api/v1/me/consent-request?"
                                 + Browser.encode(Map.of("clientId", careful.clientId(), "scope", consent.get("scope"))))

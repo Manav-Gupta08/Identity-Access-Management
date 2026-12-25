@@ -116,7 +116,9 @@ class AuthorizationServerConfig {
                                 .authorizationConsentService(consents)
                                 .clientAuthentication(client ->
                                         client.authenticationProviders(AuthorizationServerConfig::useFastSecretHashing))
-                                .authorizationEndpoint(endpoint -> endpoint.consentPage(CONSENT_PAGE)
+                                .authorizationEndpoint(endpoint -> endpoint
+                                        // Absolute, because behind a proxy the port of the public address is unknown.
+                                        .consentPage(properties.publicUrl() + CONSENT_PAGE)
                                         .authorizationCodeRequestAuthenticationValidator(accessValidator)
                                         .errorResponseHandler(AuthorizationServerConfig::explainError))
                                 .tokenEndpoint(endpoint -> endpoint.authenticationProviders(
