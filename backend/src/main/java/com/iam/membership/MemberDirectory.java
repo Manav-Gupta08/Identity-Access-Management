@@ -17,39 +17,43 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Read model for the member list. One query returns a page with roles and the total. */
+/**
+ * Read model for the member list. One query returns a page with roles and the total: it first picks the members of the
+ * page by the few columns that decide it, so sorting a large organization does not drag every detail along.
+ */
 @Component
 public class MemberDirectory {
 
     private static final TypeReference<Map<String, String>> ATTRIBUTES = new TypeReference<>() {};
     private static final TypeReference<List<MemberView.RoleRef>> ROLES = new TypeReference<>() {};
 
-    /** Sort keys are looked up here and never concatenated from input. */
-    private static final Map<String, String> SORTS = Map.of(
-            "name", "lower(display_name), id",
-            "-name", "lower(display_name) DESC, id",
-            "created", "created_at, id",
-            "-created", "created_at DESC, id",
-            "lastLogin", "last_login_at NULLS FIRST, id",
-            "-lastLogin", "last_login_at DESC NULLS LAST, id");
+    /** A column and its direction. Looked up here and never concatenated from input. */
+    private record Order(String column, String direction) {}
 
-    private static final String BASE = """
-            WITH members AS (
-                SELECT u.id, u.email, u.display_name, u.mfa_enabled, coalesce(u.locked_until > now(), false) AS locked,
-                       CASE WHEN u.status = 'PENDING_VERIFICATION' AND m.status = 'ACTIVE' THEN 'PENDING' ELSE m.status END AS status,
-                       m.id AS membership_id, m.job_title, m.department, m.attributes, m.last_login_at, m.created_at
-                FROM organization_memberships m
-                JOIN users u ON u.id = m.user_id
-                WHERE m.organization_id = :organizationId
-            )
-            SELECT members.*, count(*) OVER () AS total,
+    private static final Map<String, Order> SORTS = Map.of(
+            "name", new Order("lower(u.display_name)", "ASC"),
+            "-name", new Order("lower(u.display_name)", "DESC"),
+            "created", new Order("m.created_at", "ASC"),
+            "-created", new Order("m.created_at", "DESC"),
+            "lastLogin", new Order("m.last_login_at", "ASC NULLS FIRST"),
+            "-lastLogin", new Order("m.last_login_at", "DESC NULLS LAST"));
+
+    private static final String STATUS =
+            "CASE WHEN u.status = 'PENDING_VERIFICATION' AND m.status = 'ACTIVE' THEN 'PENDING' ELSE m.status END";
+
+    /** Everything shown about the members named by a preceding "page" expression. */
+    private static final String DETAILS = "SELECT u.id, u.email, u.display_name, u.mfa_enabled,"
+            + " coalesce(u.locked_until > now(), false) AS locked, " + STATUS + """
+             AS status, m.job_title, m.department, m.attributes, m.last_login_at, m.created_at, page.total,
                    (SELECT coalesce(json_agg(json_build_object('id', r.id, 'key', r.key, 'name', r.name,
                                'applicationId', r.application_id, 'applicationName', a.name)
                                ORDER BY r.application_id NULLS FIRST, r.name), '[]')
                     FROM user_roles ur JOIN roles r ON r.id = ur.role_id
                     LEFT JOIN applications a ON a.id = r.application_id
-                    WHERE ur.membership_id = members.membership_id) AS roles
-            FROM members
+                    WHERE ur.membership_id = m.id) AS roles
+            FROM page
+            JOIN organization_memberships m ON m.id = page.membership_id
+            JOIN users u ON u.id = m.user_id
             """;
 
     private final JdbcClient jdbc;
@@ -66,18 +70,29 @@ public class MemberDirectory {
 
     @Transactional(readOnly = true)
     public PageResponse<MemberView> search(Filter filter, PageRequest page) {
-        String order = SORTS.get(filter.sort() == null ? "name" : filter.sort());
+        Order order = SORTS.get(filter.sort() == null ? "name" : filter.sort());
         if (order == null) {
             throw ApiException.invalid("sort", "must be one of " + String.join(", ", SORTS.keySet()));
         }
-        List<Row> rows = jdbc.sql(BASE + """
-                         WHERE (cast(:search AS text) IS NULL OR email ILIKE :search OR display_name ILIKE :search
-                                OR department ILIKE :search)
-                           AND (cast(:status AS text) IS NULL OR status = :status)
-                           AND (cast(:mfa AS boolean) IS NULL OR mfa_enabled = :mfa)
-                           AND (cast(:roleId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM user_roles ur
-                                WHERE ur.membership_id = members.membership_id AND ur.role_id = :roleId))
-                         ORDER BY\s""" + order + " LIMIT :limit OFFSET :offset")
+        // The fragments put into the text are constants from this class.
+        List<Row> rows = jdbc.sql("""
+                        WITH matching AS (
+                            SELECT m.id AS membership_id, u.id AS user_id, %s AS sort_key
+                            FROM organization_memberships m
+                            JOIN users u ON u.id = m.user_id
+                            WHERE m.organization_id = :organizationId
+                              AND (cast(:search AS text) IS NULL OR u.email ILIKE :search
+                                   OR u.display_name ILIKE :search OR m.department ILIKE :search)
+                              AND (cast(:status AS text) IS NULL OR %s = :status)
+                              AND (cast(:mfa AS boolean) IS NULL OR u.mfa_enabled = :mfa)
+                              AND (cast(:roleId AS uuid) IS NULL OR EXISTS (SELECT 1 FROM user_roles ur
+                                   WHERE ur.membership_id = m.id AND ur.role_id = :roleId))
+                        ), page AS (
+                            SELECT membership_id, user_id, sort_key, (SELECT count(*) FROM matching) AS total
+                            FROM matching ORDER BY sort_key %s, user_id LIMIT :limit OFFSET :offset
+                        )
+                        """.formatted(order.column(), STATUS, order.direction()) + DETAILS
+                        + " ORDER BY page.sort_key " + order.direction() + ", page.user_id")
                 .param("organizationId", CurrentAccess.require().organizationId())
                 .param("search", SearchPattern.containing(filter.search()))
                 .param("status", filter.status())
@@ -93,7 +108,12 @@ public class MemberDirectory {
 
     @Transactional(readOnly = true)
     public MemberView get(UUID userId) {
-        return jdbc.sql(BASE + " WHERE id = :userId")
+        return jdbc.sql("""
+                        WITH page AS (
+                            SELECT id AS membership_id, 1 AS total FROM organization_memberships
+                            WHERE organization_id = :organizationId AND user_id = :userId
+                        )
+                        """ + DETAILS)
                 .param("organizationId", CurrentAccess.require().organizationId())
                 .param("userId", userId)
                 .query((rs, n) -> view(rs))

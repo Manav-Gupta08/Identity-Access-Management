@@ -169,13 +169,15 @@ class EventQueries {
                 event -> event.cursor().encode());
     }
 
+    /** Takes the newest of each category from the index and merges them, instead of sorting everything that matches. */
     @Transactional(readOnly = true)
     public List<AuditEventView> recent(String[] categories, boolean notableOnly, int limit) {
         Conditions conditions = new Conditions()
-                .when("categories", categories, "e.category = ANY (:categories)")
+                .when("categories", categories, "e.category = wanted.category")
                 .when("quiet", notableOnly ? "INFO" : null, "e.severity <> :quiet")
                 .limit(limit);
-        return jdbc.sql(AUDIT + conditions.where() + NEWEST_FIRST)
+        return jdbc.sql("SELECT e.* FROM unnest(:categories) AS wanted(category) CROSS JOIN LATERAL (" + AUDIT
+                        + conditions.where() + NEWEST_FIRST + ") e" + NEWEST_FIRST)
                 .params(conditions.parameters)
                 .query(auditRow())
                 .list();
