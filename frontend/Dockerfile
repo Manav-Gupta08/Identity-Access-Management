@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root: the web server configuration lives in infrastructure/.
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-fund --no-audit
