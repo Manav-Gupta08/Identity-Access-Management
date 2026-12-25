@@ -1,0 +1,14 @@
+{
+  "name": "iam-demo-client",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A small invoicing application that signs people in through OpenID Connect",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "openid-client": "6.9.1"
+  }
+}
