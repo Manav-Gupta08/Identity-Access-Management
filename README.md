@@ -52,7 +52,7 @@ Homebrew prints how to put its JDK on the path.
 | [Mailpit](https://mailpit.axllent.org), which catches outgoing mail | 1.35 or newer |
 | JDK | 21 or newer |
 | Maven | 3.9 |
-| Node.js | 22.12 or newer |
+| Node.js | 22.22.2 or newer |
 
 ```sh
 ./scripts/start.sh                    # builds and starts everything; stop with Ctrl+C
