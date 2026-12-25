@@ -1,0 +1,132 @@
+# Identity and Access Management
+
+A multi-tenant platform that answers two questions for a company's software: *who is this?* and *what may they do?*
+Organizations manage their people, roles and security rules in one place, and applications sign those people in through
+OpenID Connect instead of keeping passwords of their own.
+
+![Dashboard with members, sign-ins and security events](docs/images/dashboard.png)
+
+## What it does
+
+| Area | Capabilities |
+| --- | --- |
+| People | Registration, invitations, activation, suspension, deactivation, custom attributes |
+| Signing in | Passwords (Argon2id), authenticator apps, passkeys, recovery codes, lockout, password recovery |
+| Applications | OAuth 2.0 and OpenID Connect provider for web, single-page, native and service applications |
+| Authorization | Roles with inheritance, permissions defined by applications, attribute-based access policies |
+| Sessions | Server-side sessions that can be listed and ended at once, by their owner or an administrator |
+| Oversight | Append-only audit log, sign-in history, security dashboard, CSV and JSON export |
+| Tenancy | Every organization isolated twice: in the services and by PostgreSQL row-level security |
+| Self-service | People manage their own profile, factors, sessions and connected applications |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    person([Person]) --> web
+    app([Applications]) -- OpenID Connect --> web
+    service([Services]) -- management API --> web
+    subgraph platform [Platform]
+        web[nginx<br/>console, one origin] --> api[Spring Boot<br/>modular monolith]
+    end
+    api --> db[(PostgreSQL<br/>row-level security)]
+    api --> redis[(Redis<br/>limits, one-time state)]
+    api --> mail[SMTP]
+```
+
+One backend, divided into modules whose dependencies are checked by tests. PostgreSQL holds everything that matters;
+Redis holds only short-lived state. [ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the decisions and what they cost.
+
+**Backend:** Java 21, Spring Boot 4, Spring Security with its authorization server, PostgreSQL 17, Redis 7, Flyway.
+**Frontend:** React 19, TypeScript, TanStack Query, Tailwind CSS 4, Vite.
+**Tests:** JUnit, Testcontainers, ArchUnit, Vitest, Playwright, axe.
+
+## Run it locally
+
+You need Docker with about 2 GB of memory to spare, and Node.js 22.12 or newer for the demo data.
+
+```sh
+./scripts/setup.sh                    # writes a local configuration with random secrets
+docker compose up --build --wait      # starts everything and waits until it is healthy
+node scripts/seed-demo.mjs            # optional: a demo organization; prints how to sign in
+```
+
+- Console: <http://localhost:8080>
+- Mail sent by the platform: <http://localhost:8025>
+
+Without the demo data, choose **Create an organization** on the sign-in page and open the verification link from the
+mail page.
+
+## Sign people in to your application
+
+Register an application in the console, create a client for it, and give its values to any OpenID Connect library:
+
+```js
+import * as client from 'openid-client'
+
+const config = await client.discovery(
+  new URL('https://id.example.com'),
+  process.env.OIDC_CLIENT_ID,
+  undefined,
+  client.ClientSecretBasic(process.env.OIDC_CLIENT_SECRET),
+)
+```
+
+[examples/demo-client](examples/demo-client) is a complete application: it signs people in, shows only what their
+permissions allow, refreshes access and signs out. The seed script prints the command that starts it.
+[OAUTH_INTEGRATION.md](docs/OAUTH_INTEGRATION.md) covers every kind of client.
+
+## Security model
+
+- **Denied by default.** An endpoint that does not declare who may call it is refused, and a test fails the build.
+- **Tenants are isolated twice.** Services filter by the organization of the session, and the database refuses rows of
+  any other organization to the role the application runs as.
+- **Nothing reusable is stored readable.** Sessions, codes, tokens and client secrets are kept as hashes; authenticator
+  seeds and signing keys are encrypted.
+- **Sensitive changes need a fresh proof of identity**, checked by the server rather than the interface.
+- **Nobody can grant what they do not hold.**
+
+Read [SECURITY.md](docs/SECURITY.md) for the controls and [THREAT_MODEL.md](docs/THREAT_MODEL.md) for what they defend
+against, including the risks that remain.
+
+## Screens
+
+| | |
+| --- | --- |
+| ![Security center](docs/images/security.png) Security center | ![User directory](docs/images/users.png) User directory |
+| ![Access policies](docs/images/policies.png) Access policies | ![Roles in the light theme](docs/images/roles.png) Roles, light theme |
+| ![Integration guide](docs/images/developers.png) Integration guide | ![Sign-in page](docs/images/login.png) Sign-in |
+
+## Current limitations
+
+- Interoperability is tested with one independent OpenID Connect library, `openid-client`. The platform has not been
+  through the OpenID Foundation's conformance suite and claims no certification.
+- No SAML, SCIM, social login, or federation with other identity providers.
+- Access tokens are signed and self-contained, so an application that only checks the signature accepts one until it
+  expires. Those that need immediate revocation can use introspection.
+- Applications are not notified when a session ends elsewhere; there is no back-channel logout. Refreshing fails at once.
+- The audit log is append-only for the application, but it is not cryptographically tamper-evident. Someone with full
+  control of the database could alter it.
+- The encryption key is supplied by the environment. There is no key management service integration and no re-encryption
+  tool for changing it.
+- People cannot change their email address, and the interface is in English only.
+- Browser tests run in Chromium.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | Modules, request flow, decisions and trade-offs |
+| [Database design](docs/DATABASE_DESIGN.md) | Tables, constraints, tenant isolation, indexes |
+| [Security](docs/SECURITY.md) | How each control works and its parameters |
+| [Threat model](docs/THREAT_MODEL.md) | Attackers, threats, mitigations, remaining risks |
+| [API](docs/API_DOCUMENTATION.md) | Conventions, errors, every operation |
+| [OAuth integration](docs/OAUTH_INTEGRATION.md) | Connecting applications and services |
+| [Development](docs/DEVELOPMENT.md) | Working on the code |
+| [Deployment](docs/DEPLOYMENT.md) | Running it in production |
+| [Testing](docs/TESTING.md) | What is tested, how, and measured performance |
+
+## Third-party data
+
+The list of common passwords comes from [SecLists](https://github.com/danielmiessler/SecLists), under the MIT license
+reproduced in [NOTICE](NOTICE).
