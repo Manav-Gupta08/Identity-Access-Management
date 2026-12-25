@@ -15,13 +15,20 @@ class SecretCipherTest {
 
     private static final byte[] SECRET = "a totp seed".getBytes(StandardCharsets.UTF_8);
 
-    private static SecretCipher cipher(int keyBytes) {
-        byte[] key = new byte[keyBytes];
+    private static String key(int bytes) {
+        byte[] key = new byte[bytes];
         new SecureRandom().nextBytes(key);
+        return Base64.getEncoder().encodeToString(key);
+    }
+
+    private static SecretCipher cipher(String key, String previousKey) {
         IamProperties properties = mock(IamProperties.class);
-        when(properties.crypto())
-                .thenReturn(new IamProperties.Crypto(Base64.getEncoder().encodeToString(key), "unused"));
+        when(properties.crypto()).thenReturn(new IamProperties.Crypto(key, previousKey, "unused"));
         return new SecretCipher(properties);
+    }
+
+    private static SecretCipher cipher(int keyBytes) {
+        return cipher(key(keyBytes), "");
     }
 
     @Test
@@ -54,5 +61,20 @@ class SecretCipherTest {
     @Test
     void insistsOnA256BitKey() {
         assertThatThrownBy(() -> cipher(16)).hasMessageContaining("32 bytes");
+    }
+
+    @Test
+    void readsAndRenewsWhatThePreviousKeyEncrypted() {
+        String oldKey = key(32);
+        String newKey = key(32);
+        byte[] stored = cipher(oldKey, "").encrypt(SECRET, "user:1");
+        SecretCipher replacing = cipher(newKey, oldKey);
+
+        assertThat(replacing.decrypt(stored, "user:1")).isEqualTo(SECRET);
+
+        byte[] renewed = replacing.renew(stored, "user:1").orElseThrow();
+        assertThat(cipher(newKey, "").decrypt(renewed, "user:1")).isEqualTo(SECRET);
+        assertThat(replacing.renew(renewed, "user:1")).as("already current").isEmpty();
+        assertThatThrownBy(() -> replacing.decrypt(stored, "user:2")).isInstanceOf(IllegalStateException.class);
     }
 }

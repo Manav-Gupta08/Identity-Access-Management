@@ -3,6 +3,7 @@ package com.iam.maintenance;
 import com.iam.audit.AuditRetention;
 import com.iam.identity.AccountService;
 import com.iam.membership.DormantMembers;
+import com.iam.mfa.TotpService;
 import com.iam.notification.MailDispatcher;
 import com.iam.oauth.OAuthMaintenance;
 import com.iam.session.SessionService;
@@ -24,6 +25,7 @@ class Housekeeping {
     private final SessionService sessions;
     private final AccountService accounts;
     private final OAuthMaintenance oauth;
+    private final TotpService totp;
     private final MailDispatcher mail;
     private final DormantMembers dormant;
     private final AuditRetention retention;
@@ -32,12 +34,14 @@ class Housekeeping {
             SessionService sessions,
             AccountService accounts,
             OAuthMaintenance oauth,
+            TotpService totp,
             MailDispatcher mail,
             DormantMembers dormant,
             AuditRetention retention) {
         this.sessions = sessions;
         this.accounts = accounts;
         this.oauth = oauth;
+        this.totp = totp;
         this.mail = mail;
         this.dormant = dormant;
         this.retention = retention;
@@ -46,6 +50,8 @@ class Housekeeping {
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1H")
     void hourly() {
         run("rotate signing keys", oauth::rotateKeys);
+        run("encrypt signing keys with the new key", oauth::renewEncryption);
+        run("encrypt authenticator seeds with the new key", totp::renewEncryption);
         run("remove expired sessions", sessions::purgeExpired);
         run("remove expired grants", oauth::purgeGrants);
         run("remove expired email links", accounts::purgeTokens);

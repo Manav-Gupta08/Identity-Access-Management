@@ -51,6 +51,7 @@ public abstract class IntegrationTest {
         registry.add("spring.data.redis.url", SERVICES::redisUrl);
         registry.add("iam.public-url", () -> ISSUER);
         registry.add("iam.crypto.encryption-key", IntegrationTest::randomKey);
+        registry.add("iam.crypto.previous-encryption-key", IntegrationTest::randomKey);
         registry.add("iam.crypto.hmac-key", IntegrationTest::randomKey);
     }
 

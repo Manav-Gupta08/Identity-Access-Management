@@ -76,6 +76,10 @@ class SigningKeys implements JWKSource<SecurityContext> {
         return rotated;
     }
 
+    int renewEncryption() {
+        return vault.renewEncryption();
+    }
+
     /** Newest first. */
     private List<Key> current() {
         Snapshot cached = snapshot;
@@ -138,6 +142,28 @@ class SigningKeys implements JWKSource<SecurityContext> {
                     .update();
             generate();
             return true;
+        }
+
+        @SystemTransactional
+        public int renewEncryption() {
+            if (!cipher.isReplacingKey()) {
+                return 0;
+            }
+            record Stored(String kid, byte[] privateKey) {}
+            lock();
+            return jdbc
+                    .sql("SELECT kid, private_key_ciphertext FROM signing_keys")
+                    .query((rs, n) -> new Stored(rs.getString("kid"), rs.getBytes("private_key_ciphertext")))
+                    .list()
+                    .stream()
+                    .mapToInt(stored -> cipher.renew(stored.privateKey(), context(stored.kid()))
+                            .map(renewed -> jdbc.sql(
+                                            "UPDATE signing_keys SET private_key_ciphertext = :key WHERE kid = :kid")
+                                    .param("key", renewed)
+                                    .param("kid", stored.kid())
+                                    .update())
+                            .orElse(0))
+                    .sum();
         }
 
         private void lock() {

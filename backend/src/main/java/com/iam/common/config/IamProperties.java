@@ -39,10 +39,13 @@ public record IamProperties(
 
     /**
      * @param encryptionKey Base64 256-bit key that encrypts TOTP secrets and signing keys at rest
+     * @param previousEncryptionKey the key being replaced, still accepted for reading until everything is encrypted anew
      * @param hmacKey Base64 key of at least 256 bits that authenticates low-entropy values such as recovery codes
      */
     public record Crypto(
-            @NotBlank String encryptionKey, @NotBlank String hmacKey) {
+            @NotBlank String encryptionKey,
+            @DefaultValue("") String previousEncryptionKey,
+            @NotBlank String hmacKey) {
 
         @Override
         public String toString() {

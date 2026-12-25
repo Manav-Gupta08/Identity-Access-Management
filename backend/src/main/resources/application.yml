@@ -121,6 +121,7 @@ iam:
   public-url: ${IAM_PUBLIC_URL:http://localhost:8080}
   crypto:
     encryption-key: ${IAM_ENCRYPTION_KEY:}
+    previous-encryption-key: ${IAM_ENCRYPTION_KEY_PREVIOUS:}
     hmac-key: ${IAM_HMAC_KEY:}
   registration:
     organizations-enabled: ${IAM_REGISTRATION_ENABLED:true}

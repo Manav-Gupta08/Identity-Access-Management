@@ -125,6 +125,30 @@ public class TotpService {
                 > 0;
     }
 
+    /** Encrypts seeds anew that still depend on a key being replaced. */
+    @SystemTransactional
+    public int renewEncryption() {
+        if (!cipher.isReplacingKey()) {
+            return 0;
+        }
+        record Stored(UUID id, UUID userId, byte[] secret) {}
+        return jdbc
+                .sql("SELECT id, user_id, secret_ciphertext FROM mfa_methods WHERE type = 'TOTP' FOR UPDATE")
+                .query((rs, n) -> new Stored(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("user_id", UUID.class),
+                        rs.getBytes("secret_ciphertext")))
+                .list()
+                .stream()
+                .mapToInt(stored -> cipher.renew(stored.secret(), context(stored.userId()))
+                        .map(renewed -> jdbc.sql("UPDATE mfa_methods SET secret_ciphertext = :secret WHERE id = :id")
+                                .param("secret", renewed)
+                                .param("id", stored.id())
+                                .update())
+                        .orElse(0))
+                .sum();
+    }
+
     private Method find(UUID userId, String status) {
         return jdbc.sql("""
                         SELECT id, secret_ciphertext FROM mfa_methods

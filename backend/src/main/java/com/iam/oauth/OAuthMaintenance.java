@@ -18,6 +18,10 @@ public class OAuthMaintenance {
         return keys.rotateIfDue() ? 1 : 0;
     }
 
+    public int renewEncryption() {
+        return keys.renewEncryption();
+    }
+
     public int purgeGrants() {
         return grants.purgeExpired();
     }
