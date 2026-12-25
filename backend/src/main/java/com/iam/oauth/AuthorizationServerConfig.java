@@ -123,8 +123,13 @@ class AuthorizationServerConfig {
                                         providers -> shareSingleUseState(providers, singleUse)))
                                 .tokenIntrospectionEndpoint(endpoint -> endpoint.authenticationProviders(
                                         providers -> isolateIntrospection(providers, grants)))
-                                .oidc(oidc -> oidc.userInfoEndpoint(
-                                                endpoint -> endpoint.userInfoMapper(claims::userInfo))
+                                .authorizationServerMetadataEndpoint(
+                                        endpoint -> endpoint.authorizationServerMetadataCustomizer(
+                                                metadata -> metadata.claims(PublishedMetadata.authorizationServer())))
+                                .oidc(oidc -> oidc.providerConfigurationEndpoint(
+                                                endpoint -> endpoint.providerConfigurationCustomizer(metadata ->
+                                                        metadata.claims(PublishedMetadata.openIdProvider())))
+                                        .userInfoEndpoint(endpoint -> endpoint.userInfoMapper(claims::userInfo))
                                         .logoutEndpoint(endpoint -> endpoint.logoutResponseHandler(logoutResponse))))
                 .authorizeHttpRequests(requests -> requests
                         // The endpoint answers unauthenticated requests itself, with errors the client understands.

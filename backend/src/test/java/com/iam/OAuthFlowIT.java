@@ -486,6 +486,19 @@ class OAuthFlowIT extends OAuthIntegrationTest {
 
         assertThat(metadata.get("issuer").asString()).isEqualTo(ISSUER);
         assertThat(metadata.get("code_challenge_methods_supported").toString()).isEqualTo("[\"S256\"]");
+        assertThat(metadata.get("grant_types_supported").toString())
+                .isEqualTo("[\"authorization_code\",\"refresh_token\",\"client_credentials\"]");
+        assertThat(metadata.has("dpop_signing_alg_values_supported")).isFalse();
+        for (String document : List.of("openid-configuration", "oauth-authorization-server")) {
+            assertThat(browser()
+                            .get("/.well-known/" + document)
+                            .expect(200)
+                            .json()
+                            .get("token_endpoint_auth_methods_supported")
+                            .toString())
+                    .as(document)
+                    .isEqualTo("[\"client_secret_basic\",\"client_secret_post\",\"none\"]");
+        }
         JsonNode key = browser().get("/oauth2/jwks").expect(200).json().at("/keys/0");
         assertThat(key.get("kty").asString()).isEqualTo("RSA");
         assertThat(key.has("d")).as("private exponent").isFalse();
