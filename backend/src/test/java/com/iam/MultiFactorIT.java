@@ -7,6 +7,7 @@ import com.iam.support.Browser;
 import com.iam.support.Browser.Response;
 import com.iam.support.OAuthIntegrationTest;
 import com.iam.support.SoftwarePasskey;
+import java.net.URI;
 import java.security.InvalidKeyException;
 import java.time.Instant;
 import java.util.HashMap;
@@ -48,7 +49,10 @@ class MultiFactorIT extends OAuthIntegrationTest {
     private record Authenticator(String secret, List<String> recoveryCodes) {}
 
     private static Authenticator enroll(Browser browser) {
-        String secret = browser.post("/api/v1/me/mfa/totp", null).expect(200).text("secret");
+        Browser.Response enrollment = browser.post("/api/v1/me/mfa/totp", null).expect(200);
+        String secret = enrollment.text("secret");
+        assertThat(URI.create(enrollment.text("uri")).getQuery())
+                .contains("secret=" + secret, "issuer=Identity and Access Management&");
         JsonNode codes = browser.post("/api/v1/me/mfa/totp/confirm", Map.of("code", code(secret, 0)))
                 .expect(200)
                 .json()

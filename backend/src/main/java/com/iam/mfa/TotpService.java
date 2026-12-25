@@ -66,12 +66,15 @@ public class TotpService {
                 .param("secret", cipher.encrypt(secret, context(userId)))
                 .update();
         String encoded = Base32.toBase32String(secret).replace("=", "");
-        String label =
-                URLEncoder.encode(ISSUER + ":" + email, StandardCharsets.UTF_8).replace("+", "%20");
         return new Enrollment(
                 encoded,
-                "otpauth://totp/" + label + "?secret=" + encoded + "&issuer=" + ISSUER
+                "otpauth://totp/" + encode(ISSUER + ":" + email) + "?secret=" + encoded + "&issuer=" + encode(ISSUER)
                         + "&algorithm=SHA1&digits=6&period=30");
+    }
+
+    /** Authenticator apps read a plus sign literally, so spaces have to be percent-encoded. */
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     /** Completes enrollment only when the app produces a valid code, replacing any previous authenticator. */
