@@ -14,7 +14,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
  */
 final class SingleUseTokenCache implements Cache {
 
-    private static final String PREFIX = "idx:single-use:";
+    private static final String PREFIX = "iam:single-use:";
     private static final Duration LIFETIME = Duration.ofMinutes(5);
 
     private final StringRedisTemplate redis;

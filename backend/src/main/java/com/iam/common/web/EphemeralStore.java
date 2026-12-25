@@ -52,6 +52,6 @@ public class EphemeralStore {
     }
 
     private static String key(String kind, String id) {
-        return "idx:" + kind + ":" + HexFormat.of().formatHex(Hashing.sha256(id));
+        return "iam:" + kind + ":" + HexFormat.of().formatHex(Hashing.sha256(id));
     }
 }

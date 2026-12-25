@@ -59,7 +59,7 @@ public class RateLimiter {
     public long tryAcquire(String action, Object subject, int perMinute) {
         String digest = HexFormat.of().formatHex(Hashing.sha256(String.valueOf(subject)), 0, 16);
         // The hash tag keeps both buckets of a key on one Redis Cluster slot.
-        String key = "idx:rate:" + action + ":{" + digest + "}";
+        String key = "iam:rate:" + action + ":{" + digest + "}";
         try {
             Long wait = redis.execute(SCRIPT, List.of(key), String.valueOf(perMinute), String.valueOf(WINDOW_SECONDS));
             return wait == null ? 0 : wait;

@@ -49,7 +49,7 @@ class ThreatDetector {
             return;
         }
         try {
-            String key = "idx:stuffing:" + digest(ip);
+            String key = "iam:stuffing:" + digest(ip);
             // A HyperLogLog counts distinct accounts in constant space, however large the attack.
             Long changed = redis.opsForHyperLogLog().add(key, digest(email));
             redis.expire(key, WINDOW);
