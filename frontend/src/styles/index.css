@@ -1,0 +1,163 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+
+@custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
+
+:root {
+  color-scheme: dark;
+  --bg: #090d14;
+  --surface: #111827;
+  --elevated: #172033;
+  --hover: #1c2740;
+  --line: #1f2a3d;
+  /* Edges of controls, which need 3:1 against the surface. */
+  --edge: #5b6b85;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --primary: #6366f1;
+  /* One step deeper than the accent, so white labels on it stay readable. */
+  --primary-fill: #5558e8;
+  --primary-fill-hover: #4a4dd8;
+  --primary-text: #a5b4fc;
+  --secondary: #38bdf8;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --danger-text: #f87171;
+  --danger-fill: #dc2626;
+  --shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f1f4f9;
+  --surface: #ffffff;
+  --elevated: #f8fafc;
+  --hover: #eef2f8;
+  --line: #dfe5ee;
+  --edge: #8492a8;
+  --text: #0f172a;
+  --muted: #526077;
+  --primary: #4f46e5;
+  --primary-fill: #4f46e5;
+  --primary-fill-hover: #4338ca;
+  --primary-text: #4338ca;
+  --secondary: #0369a1;
+  --success: #15803d;
+  --warning: #a34d05;
+  --danger: #dc2626;
+  --danger-text: #c81e1e;
+  --danger-fill: #dc2626;
+  --shadow: 0 16px 40px rgb(15 23 42 / 0.16);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-fill: var(--primary-fill);
+  --color-primary-fill-hover: var(--primary-fill-hover);
+  --color-primary-text: var(--primary-text);
+  --color-secondary: var(--secondary);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-text: var(--danger-text);
+  --color-danger-fill: var(--danger-fill);
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --shadow-float: var(--shadow);
+}
+
+@layer base {
+  code,
+  pre,
+  .font-mono {
+    /* Ligatures would draw the two slashes of an address as one symbol. */
+    font-variant-ligatures: none;
+  }
+  html {
+    font-size: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-sm text-text antialiased;
+    font-feature-settings: 'cv11', 'ss03';
+  }
+  button,
+  [role='button'],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+  dialog {
+    margin: auto;
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(4 7 12 / 0.66);
+  }
+}
+
+@utility control {
+  @apply h-9 w-full rounded-md border border-edge bg-bg px-3 text-sm text-text placeholder:text-muted;
+  @apply transition-colors hover:border-muted disabled:opacity-60 light:bg-surface;
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  &:focus-visible {
+    outline-offset: 0;
+    border-color: transparent;
+  }
+  &:is(select) {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url('./chevrons.svg');
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: rise 140ms ease-out;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
