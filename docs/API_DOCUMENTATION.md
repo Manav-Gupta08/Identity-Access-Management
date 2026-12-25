@@ -128,7 +128,7 @@ own data.
 | Operation | Purpose | Requires | Step-up |
 | --- | --- | --- | --- |
 | `POST /auth/email/resend` | Send the verification link again | Anyone |  |
-| `POST /auth/email/verify` | Verify an email address | Anyone |  |
+| `POST /auth/email/verify` | Prove an email address with the link sent to it | Anyone |  |
 | `POST /auth/invitations/accept` | Accept an invitation | Anyone |  |
 | `POST /auth/invitations/preview` | Who invites whom, before accepting | Anyone |  |
 | `POST /auth/organizations` | Create another organization | Signed in | Yes |
@@ -147,6 +147,7 @@ own data.
 | `GET /me/applications` | Applications the person can use or has connected | Signed in |  |
 | `DELETE /me/applications/{id}/consent` | Disconnect an application | Signed in |  |
 | `GET /me/consent-request` | What an application asks for | Signed in |  |
+| `POST /me/email` | Send a link that moves the account to another address | Signed in | Yes |
 | `POST /me/password` | Change the password | Signed in |  |
 
 ### Multi-factor authentication

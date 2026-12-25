@@ -18,6 +18,14 @@ Please use the private vulnerability reporting on the repository's Security tab 
 - Changing a password ends the other sessions. Resetting it ends all of them.
 - Administrators never see or set a password.
 
+## Changing the email address
+
+Whoever controls the address of an account can reset its password, so moving an account needs a recent proof of identity.
+The change takes effect only when the link sent to the new address is followed. The previous address is told, links sent
+earlier stop working, and a new password cancels a change that is still pending. The domains an organization admits
+apply to its members' new addresses as well. Asking for an address that has an account looks no different, and its owner
+is told.
+
 ## Second factors
 
 | Factor | Details |
@@ -41,8 +49,8 @@ factor for administrators or for everyone. People who lack one can do nothing bu
 ## Step-up
 
 Operations that could hand over control, such as assigning roles, replacing secrets, changing policies, removing factors
-or exporting the audit log, need proof of identity within the last ten minutes by default. The server decides this. Anyone with a
-second factor must use it here: the password alone is not accepted. Service tokens can never satisfy it.
+or exporting the audit log, need proof of identity within the last ten minutes by default. The server decides this.
+Anyone with a second factor must use it here: the password alone is not accepted. Service tokens can never satisfy it.
 
 ## Authorization
 
@@ -77,11 +85,16 @@ The discovery documents list only what clients can really use.
 | Sign-ins from one address | 30 (`IAM_LOGINS_PER_ADDRESS`) |
 | Sign-ins to one account | 10 |
 | Registration and recovery from one address | 10 (`IAM_RECOVERIES_PER_ADDRESS`) |
+| Email changes requested by one person | 3 |
 | Messages to one email address | 5 |
 | Token requests from one address | 600 |
 
+The address of a visitor is that of the connection. `X-Forwarded-For` counts only when it comes from a load balancer named
+in `IAM_TRUSTED_PROXIES`, so nobody can evade a limit by inventing addresses.
+
 After five failures, password sign-in to the account is locked for fifteen minutes by default. The response does not
-reveal this; the person is told by email. Failures spread over many accounts from one address raise an alert in the audit log.
+reveal this; the person is told by email. Failures spread over many accounts from one address raise an alert in the audit
+log.
 
 Answers do not reveal whether an account exists. Registering a taken address looks like any other registration, and only
 its owner receives a message. A password check runs for unknown accounts as well, so timing tells nothing either.
@@ -91,8 +104,9 @@ its owner receives a message. A password check runs for unknown accounts as well
 Only established libraries are used: the JDK, Bouncy Castle for Argon2, Nimbus for tokens, and Spring Security. Two
 independent 256-bit keys come from the environment:
 
-- `IAM_ENCRYPTION_KEY` encrypts authenticator seeds and signing keys with AES-256-GCM. The owner's identifier is
-  authenticated along with the data, so a value copied to another row cannot be decrypted.
+- `IAM_ENCRYPTION_KEY` encrypts authenticator seeds, signing keys and waiting mail with AES-256-GCM. The owner's
+  identifier is authenticated along with the data, so a value copied to another row cannot be decrypted. The key can be
+  replaced while the platform keeps working ([DEPLOYMENT.md](DEPLOYMENT.md#replacing-the-encryption-key)).
 - `IAM_HMAC_KEY` protects recovery codes.
 
 ## Browser
@@ -114,5 +128,5 @@ contain authorization codes.
 ## Supply chain
 
 Versions are pinned, and the actions of the pipeline are pinned to commits. Each change and each week, the resolved
-dependencies are checked against the OSV database. SpotBugs with the FindSecBugs rules runs on every change. Containers
-run without root, without capabilities and with a read-only file system.
+dependencies are checked against the OSV database. SpotBugs with the FindSecBugs rules runs on every change. The systemd
+unit in `infrastructure` runs the platform without root, without capabilities and with a read-only file system.

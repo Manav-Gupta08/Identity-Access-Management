@@ -1,7 +1,7 @@
 # Database design
 
-PostgreSQL 17, with a schema managed by the Flyway migrations in `backend/src/main/resources/db/migration`. Hibernate
-never changes it.
+PostgreSQL 16 or newer, with a schema managed by the Flyway migrations in `backend/src/main/resources/db/migration`.
+Hibernate never changes it.
 
 ## Entities
 
@@ -45,6 +45,7 @@ erDiagram
 | `refresh_tokens` | One row per token, kept after rotation so that reuse is recognised |
 | `signing_keys` | Public part as JWK, private part encrypted |
 | `audit_events`, `authentication_events` | Append-only |
+| `outgoing_mail` | Messages the mail server has not accepted yet, encrypted. Any transaction may add one, only delivery reads them |
 
 ## Principles
 
@@ -102,12 +103,15 @@ Lists are paged in the order of an index. The audit log uses a cursor of time an
 while new events arrive.
 
 `audit_events_org_category_idx` exists because of a measurement: security events are rare, and finding the latest few
-among half a million others meant reading nearly all of them. The member directory first selects one page by the columns
-that decide it and only then loads the details and roles of those rows.
+among half a million others meant reading nearly all of them. The number of categories is declared as well
+(`n_distinct`), because a sample that misses the rare ones would talk PostgreSQL out of using the index.
+
+The member directory first selects one page by the columns that decide it and only then loads the details and roles of
+those rows.
 
 Partial indexes cover active sessions and grants, which are few compared with the finished ones.
 
 ## Changing the schema
 
-Add a new file with the next number and never edit one that has been released. Migrations run when the backend starts.
+Add a new file with the next number and never edit one that has been released. Migrations run when the platform starts.
 Keep them compatible with the version still running: add first, remove in a later release.

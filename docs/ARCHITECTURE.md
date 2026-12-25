@@ -2,27 +2,27 @@
 
 ## Overview
 
-The platform is a modular monolith behind a web server that also serves the console. Browser and API share one origin,
-so session cookies never cross sites and the console needs no CORS.
+The platform is a modular monolith that also serves the console. Browser and API share one origin, so session cookies
+never cross sites and the console needs no CORS.
 
 ```mermaid
 flowchart TB
-    subgraph edge [Reachable from outside]
-        nginx[nginx<br/>static console, security headers, proxy]
-    end
-    subgraph backend [Backend]
+    browser([Browser]) -->|pages| console
+    browser -->|/api| api
+    client([Applications and services]) -->|/oauth2, /userinfo, /.well-known| oauth
+    client -->|/api| api
+    subgraph platform [Platform]
+        console[Console<br/>static files, security headers]
         api[Management API<br/>session cookie or service token]
         oauth[Authorization server<br/>OAuth 2.0, OpenID Connect]
         engine[Authorization engine<br/>roles, then policies]
-        jobs[Housekeeping]
+        jobs[Housekeeping<br/>clean-up, keys, waiting mail]
         api --> engine
         oauth --> engine
     end
-    nginx -->|/api| api
-    nginx -->|/oauth2, /userinfo, /.well-known| oauth
-    backend --> pg[(PostgreSQL)]
-    backend --> redis[(Redis)]
-    backend --> smtp[SMTP server]
+    platform --> pg[(PostgreSQL)]
+    platform --> redis[(Redis)]
+    platform --> smtp[SMTP server]
 ```
 
 ## Modules
@@ -43,8 +43,8 @@ one of them, or when a controller reaches past its service into persistence.
 | `oauth` | Authorization server, token storage, claims, signing keys |
 | `policy` | Security settings of each organization |
 | `audit`, `insight` | Writing events; reading them, dashboards and export |
-| `notification` | Email, sent after the transaction commits |
-| `maintenance` | Hourly clean-up, key rotation, retention |
+| `notification` | Email, stored with the change that causes it and sent after the commit |
+| `maintenance` | Hourly clean-up, key rotation, renewing encryption, retention |
 
 The console mirrors this: `src/features` has a folder for each area, `src/components` holds the shared controls, and
 `src/services` holds everything that talks to the API.
@@ -96,6 +96,11 @@ sequenceDiagram
 
 ## Decisions and their trade-offs
 
+**One process serves the console too.** The console is a handful of static files. Putting them into the same package
+leaves one thing to build, start, update and watch, and makes it impossible to run a console that does not match its API.
+The files are compressed once, at build time, and named after their content, so browsers keep them for good. Whoever
+wants a content delivery network can put one in front.
+
 **A modular monolith rather than services.** Signing in touches accounts, memberships, policies, sessions and the audit
 log, and should either happen completely or not at all. One transaction gives that for free. The cost is that modules
 scale together; the stateless process can be run several times instead.
@@ -138,11 +143,14 @@ restricted, so an organization cannot lock itself out.
 **Virtual threads, blocking code.** Requests mostly wait for the database. Virtual threads make that cheap without
 reactive code. Password hashing uses 19 MiB per attempt, so a semaphore bounds how many run at once.
 
-**Email is sent after the commit, from memory.** Nobody receives a link for something that was rolled back. A message is
-retried, but one that is still waiting when the process dies is lost, and the person has to ask for it again. A
-persistent outbox would close that gap.
+**Email goes through an outbox in the database.** A message is stored in the same transaction as the change that causes
+it, so nobody receives a link for something that was rolled back, and no message is lost when the process dies or the
+mail server is down. It is sent right after the commit; what fails is tried again at growing intervals for a day. The
+price is that a message can arrive twice, if the process dies between the mail server's answer and removing the row.
+Messages contain links that work like keys, so they are encrypted while they wait.
 
 ## Running several instances
 
-Backends keep no state of their own beyond caches that validate themselves. Every hourly task is a single transaction
-that can safely run twice. Migrations take a lock, so instances can start together.
+Instances keep no state of their own beyond caches that validate themselves. Every hourly task is a single transaction
+that can safely run twice. Waiting mail is claimed row by row, so two instances never pick the same message. Migrations
+take a lock, so instances can start together.

@@ -17,16 +17,16 @@ flowchart LR
         client[Connected applications]
     end
     subgraph edge [Edge]
-        nginx[nginx]
+        lb[Load balancer, TLS]
     end
     subgraph private [Private network]
-        backend[Backend] --> db[(PostgreSQL)]
-        backend --> redis[(Redis)]
+        platform[Platform] --> db[(PostgreSQL)]
+        platform --> redis[(Redis)]
     end
-    visitor --> nginx
-    client --> nginx
-    nginx --> backend
-    backend --> smtp[Mail provider]
+    visitor --> lb
+    client --> lb
+    lb --> platform
+    platform --> smtp[Mail provider]
 ```
 
 Everything from outside is untrusted, including signed-in people, administrators of other organizations and registered
@@ -52,6 +52,7 @@ backend to separate tenants.
 | Replaying a one-time code | The last accepted time step is stored, and a code works once |
 | Session fixation | New token at sign-in and at step-up, `__Host-` cookie |
 | Finding out who has an account | Same answers and similar timing whether or not an account exists |
+| Moving an account to the attacker's address | Needs a recent proof of identity and a link sent to the new address. The previous address is told |
 | Taking over an account by registering its address | An address must be verified first. An invitation to an existing account needs its password |
 
 ### Tampering
@@ -89,7 +90,7 @@ backend to separate tenants.
 
 | Threat | Mitigation |
 | --- | --- |
-| Copy of the database | Tokens as hashes, passwords as Argon2id, seeds and signing keys encrypted with a key kept elsewhere |
+| Copy of the database | Tokens as hashes, passwords as Argon2id, seeds, signing keys and waiting mail encrypted with a key kept elsewhere |
 | Read access to Redis | Keys are hashed, and entries live for minutes |
 | Secrets in logs | Query strings are not logged, and secret types hide their content when printed |
 
@@ -98,6 +99,7 @@ backend to separate tenants.
 | Threat | Mitigation |
 | --- | --- |
 | Exhausting memory with password hashing | A fixed number of hashes at once |
+| Evading limits with invented addresses | Forwarding headers are believed only from named load balancers |
 | Locking other people out on purpose | Lockouts are short, notify the person and do not stop passkeys or a password reset |
 | Oversized or deeply nested input | Limits on sizes, pages, conditions and exports |
 

@@ -2,35 +2,27 @@
 
 ## Requirements
 
-| Tool | Version | For |
-| --- | --- | --- |
-| Docker with Compose | Current | Databases, integration tests, the complete stack |
-| JDK | 21 or newer | Backend |
-| Maven | 3.9 | Backend |
-| Node.js | 22.12 or newer | Console, scripts, example application |
+The programs listed in the [README](../README.md#run-it-locally). `initdb`, `redis-server` and `mailpit` must be on the
+path; the scripts find PostgreSQL by themselves where Homebrew and Debian put it.
 
-## Working on the console
-
-Start the complete stack once, then run Vite in front of it:
+## Working on the code
 
 ```sh
-./scripts/setup.sh
-docker compose up --build --wait
-cd frontend && npm install && npm run dev
+./scripts/dev.sh                                # backend from its sources, on port 8081
+cd frontend && npm install && npm run dev       # console, in a second terminal
 ```
 
-Open <http://localhost:5173>. Vite forwards API requests, so cookies behave as in production. Links in emails and
-passkeys still belong to <http://localhost:8080>; use the setup below when you need them.
+Open <http://localhost:5173>. Vite forwards API requests to the backend, so cookies behave as in production. Emails
+arrive at <http://localhost:5453>, and the links in them lead back to Vite.
 
-## Working on the backend
+The script starts PostgreSQL, Redis and a mail catcher with data of their own, so it can run beside
+`./scripts/start.sh`. `./scripts/dev.sh --reset` removes the development data.
 
-```sh
-./scripts/dev.sh
-```
-
-This starts PostgreSQL, Redis and a mail catcher of its own, and runs the backend from its sources on port 8081. It can
-run beside a complete stack. The script prints the command that starts the console against it. `./scripts/dev.sh --reset`
-removes the development data.
+| | Console | Platform | PostgreSQL, Redis, SMTP, mail page |
+| --- | --- | --- | --- |
+| `start.sh` | 8080 | 8080 | 5440 to 5443 |
+| `dev.sh` | 5173 | 8081 | 5450 to 5453 |
+| `e2e.sh` | 8090 | 8090 | 5460 to 5463 |
 
 ## Layout
 
@@ -41,9 +33,9 @@ frontend/src/features/<area>                 screens
 frontend/src/components                      shared controls
 frontend/src/services                        API client, types, queries
 frontend/e2e                                 browser tests
-infrastructure                               nginx, database roles
+infrastructure                               database roles, systemd unit
 examples/demo-client                         application that signs in through the platform
-scripts                                      setup, development, demo data, browser and load tests
+scripts                                      build, start, development, demo data, browser and load tests
 ```
 
 ## Conventions
@@ -56,6 +48,7 @@ scripts                                      setup, development, demo data, brow
   reason and an explicit condition on the organization or person.
 - Take the organization from `CurrentAccess`, never from a parameter.
 - Take the time from the injected `Clock`.
+- Send mail through `Notifications` inside the transaction that causes it.
 - Throw `ApiException` with a code from `ErrorCode`. Record what an administrator would want to know with `AuditService`.
 - Put a new table with tenant data under row-level security in the migration that creates it, and add it to
   `TenantIsolationIT`.
