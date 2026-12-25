@@ -3,6 +3,7 @@ package com.iam.oauth;
 import com.iam.common.crypto.SecureTokens;
 import com.iam.common.security.AccessContext;
 import com.iam.common.security.CurrentAccess;
+import com.iam.common.tenancy.SystemTransactional;
 import com.iam.common.web.EphemeralStore;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -15,6 +16,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -145,9 +147,9 @@ class AuthorizationRequestFilter extends OncePerRequestFilter {
             this.jdbc = jdbc;
         }
 
-        record Client(java.util.UUID organizationId, String organizationSlug, int assuranceLevel) {}
+        record Client(UUID organizationId, String organizationSlug, int assuranceLevel) {}
 
-        @com.iam.common.tenancy.SystemTransactional(readOnly = true)
+        @SystemTransactional(readOnly = true)
         public Optional<Client> of(String clientId) {
             RegisteredClient client = clientId == null ? null : clients.findByClientId(clientId);
             return client == null

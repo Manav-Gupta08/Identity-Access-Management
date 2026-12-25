@@ -7,6 +7,7 @@ import com.iam.common.security.CurrentAccess;
 import com.iam.common.security.RequiredAction;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.lang.annotation.Annotation;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
@@ -76,7 +77,7 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         return Arrays.stream(allowed).anyMatch(pending::contains);
     }
 
-    static <A extends java.lang.annotation.Annotation> A find(HandlerMethod method, Class<A> type) {
+    static <A extends Annotation> A find(HandlerMethod method, Class<A> type) {
         A onMethod = method.getMethodAnnotation(type);
         return onMethod != null ? onMethod : AnnotatedElementUtils.findMergedAnnotation(method.getBeanType(), type);
     }

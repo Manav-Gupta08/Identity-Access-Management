@@ -7,7 +7,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
@@ -109,8 +111,7 @@ class ClientDirectory implements RegisteredClientRepository {
                 .build();
     }
 
-    private static <T> void addAll(
-            java.util.Set<T> target, java.util.function.Function<String, T> convert, List<String> values) {
+    private static <T> void addAll(Set<T> target, Function<String, T> convert, List<String> values) {
         values.stream().map(convert).forEach(target::add);
     }
 

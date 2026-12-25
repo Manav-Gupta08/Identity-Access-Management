@@ -11,6 +11,7 @@ import java.net.URI;
 import java.security.InvalidKeyException;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import javax.crypto.spec.SecretKeySpec;
@@ -133,7 +134,7 @@ class MultiFactorIT extends OAuthIntegrationTest {
         byte[] key = Base32.decode(
                 authenticator.secret() + "=".repeat((8 - authenticator.secret().length() % 8) % 8));
         assertThat(stored)
-                .doesNotContain(java.util.HexFormat.of().formatHex(key))
+                .doesNotContain(HexFormat.of().formatHex(key))
                 .doesNotContain(authenticator.secret())
                 .doesNotContain(authenticator.recoveryCodes());
     }

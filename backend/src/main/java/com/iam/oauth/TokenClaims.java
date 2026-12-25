@@ -5,6 +5,7 @@ import com.iam.application.ApplicationAccess.Facts;
 import com.iam.common.security.AuthMethod;
 import com.iam.common.tenancy.SystemTransactional;
 import com.iam.oauth.ApplicationGate.Decision;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -119,7 +120,7 @@ class TokenClaims implements OAuth2TokenCustomizer<JwtEncodingContext> {
     }
 
     private static Map<String, Object> profile(Facts facts, Set<String> scopes) {
-        Map<String, Object> claims = new java.util.LinkedHashMap<>();
+        Map<String, Object> claims = new LinkedHashMap<>();
         if (scopes.contains(OidcScopes.PROFILE)) {
             claims.put("name", facts.displayName());
             claims.put("preferred_username", facts.email());

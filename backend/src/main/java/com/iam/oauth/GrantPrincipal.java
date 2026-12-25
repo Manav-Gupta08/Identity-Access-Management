@@ -5,6 +5,7 @@ import com.iam.common.security.AuthMethod;
 import java.io.Serial;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -91,7 +92,7 @@ final class GrantPrincipal extends AbstractAuthenticationToken {
     public boolean equals(Object other) {
         return other instanceof GrantPrincipal that
                 && userId.equals(that.userId)
-                && java.util.Objects.equals(sessionId, that.sessionId);
+                && Objects.equals(sessionId, that.sessionId);
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.iam.common.error;
 import com.iam.common.web.CorrelationIdFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.MDC;
 import org.springframework.http.HttpHeaders;
@@ -24,7 +25,7 @@ public class ProblemWriter {
     public static ProblemDetail problem(ErrorCode code, String detail, Map<String, Object> properties) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), detail);
         problem.setTitle(code.status().getReasonPhrase());
-        problem.setProperty("code", code.name().toLowerCase(java.util.Locale.ROOT));
+        problem.setProperty("code", code.name().toLowerCase(Locale.ROOT));
         problem.setProperty("correlationId", MDC.get(CorrelationIdFilter.MDC_KEY));
         properties.forEach(problem::setProperty);
         return problem;

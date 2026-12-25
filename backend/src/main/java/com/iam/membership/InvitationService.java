@@ -22,6 +22,7 @@ import com.iam.policy.SecurityPolicyService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -209,7 +210,7 @@ public class InvitationService {
                 .list();
         UUID invitedBy = jdbc.sql("SELECT invited_by FROM invitations WHERE id = :id")
                 .param("id", invitation.id())
-                .query((rs, n) -> java.util.Optional.ofNullable(rs.getObject(1, UUID.class)))
+                .query((rs, n) -> Optional.ofNullable(rs.getObject(1, UUID.class)))
                 .single()
                 .orElse(null);
         memberships.add(invitation.organizationId(), account.getId(), roleIds, invitedBy);

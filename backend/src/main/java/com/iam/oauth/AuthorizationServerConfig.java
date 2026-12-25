@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -207,7 +208,7 @@ class AuthorizationServerConfig {
             target.queryParam("state", "{state}");
         }
         response.sendRedirect(target.encode()
-                .build(java.util.Map.of(
+                .build(Map.of(
                         "error", error.getErrorCode(),
                         "description", String.valueOf(error.getDescription()),
                         "state", String.valueOf(original.getState())))

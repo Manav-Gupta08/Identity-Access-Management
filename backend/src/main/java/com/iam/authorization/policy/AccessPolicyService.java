@@ -13,6 +13,7 @@ import com.iam.common.persistence.PgArrays;
 import com.iam.common.persistence.Times;
 import com.iam.common.security.CurrentAccess;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -143,7 +144,7 @@ class AccessPolicyService {
     }
 
     private Map<String, Object> columns(Definition definition) {
-        Map<String, Object> columns = new java.util.HashMap<>();
+        Map<String, Object> columns = new HashMap<>();
         columns.put("applicationId", definition.applicationId());
         columns.put("name", definition.name().trim());
         columns.put("description", definition.description());
