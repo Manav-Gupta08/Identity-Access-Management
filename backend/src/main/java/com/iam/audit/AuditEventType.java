@@ -18,6 +18,8 @@ public enum AuditEventType {
     INVITATION_REVOKED(Category.IDENTITY, Severity.INFO),
     INVITATION_ACCEPTED(Category.IDENTITY, Severity.INFO),
     EMAIL_VERIFIED(Category.IDENTITY, Severity.INFO),
+    EMAIL_CHANGE_REQUESTED(Category.IDENTITY, Severity.INFO),
+    EMAIL_CHANGED(Category.IDENTITY, Severity.WARNING),
     PROFILE_UPDATED(Category.IDENTITY, Severity.INFO),
 
     PASSWORD_CHANGED(Category.CREDENTIAL, Severity.INFO),

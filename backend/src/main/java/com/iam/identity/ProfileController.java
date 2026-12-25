@@ -8,6 +8,7 @@ import com.iam.common.security.RequiredAction;
 import com.iam.common.web.RateLimiter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -27,12 +28,15 @@ import org.springframework.web.bind.annotation.RestController;
 class ProfileController {
 
     private static final int PASSWORD_ATTEMPTS_PER_MINUTE = 5;
+    private static final int EMAIL_CHANGES_PER_MINUTE = 3;
 
     private final AccountService accounts;
+    private final EmailChange emailChange;
     private final RateLimiter rateLimiter;
 
-    ProfileController(AccountService accounts, RateLimiter rateLimiter) {
+    ProfileController(AccountService accounts, EmailChange emailChange, RateLimiter rateLimiter) {
         this.accounts = accounts;
+        this.emailChange = emailChange;
         this.rateLimiter = rateLimiter;
     }
 
@@ -61,6 +65,8 @@ class ProfileController {
 
     record UpdateProfile(@NotBlank @Size(max = 120) String displayName) {}
 
+    record ChangeEmail(@NotBlank @Email @Size(max = 254) String email) {}
+
     record ChangePassword(
             @NotBlank @Size(max = 256) String currentPassword,
             @NotBlank @Size(max = 256) String newPassword) {}
@@ -77,6 +83,15 @@ class ProfileController {
     @SelfService
     Profile update(@Valid @RequestBody UpdateProfile request) {
         return Profile.of(accounts.rename(request.displayName()), CurrentAccess.requireUser());
+    }
+
+    /** The change takes effect once the link mailed to the new address is followed. */
+    @PostMapping("/email")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @SelfService(stepUp = true)
+    void changeEmail(@Valid @RequestBody ChangeEmail request) {
+        rateLimiter.check("email-change", CurrentAccess.requireUser().actorId(), EMAIL_CHANGES_PER_MINUTE);
+        emailChange.request(request.email());
     }
 
     @PostMapping("/password")

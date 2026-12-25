@@ -11,6 +11,7 @@ import com.iam.common.security.CurrentAccess;
 import com.iam.common.security.RequiredAction;
 import com.iam.common.tenancy.SystemTransactional;
 import com.iam.identity.PasswordRules.Effective;
+import com.iam.identity.SingleUseTokens.ProvenEmail;
 import com.iam.identity.SingleUseTokens.Purpose;
 import com.iam.identity.SingleUseTokens.Redeemed;
 import com.iam.notification.Notifications;
@@ -33,6 +34,8 @@ public class AccountService {
     private final SingleUseTokens tokens;
     private final SessionService sessions;
     private final Notifications notifications;
+    private final EmailChange emailChange;
+    private final AccountEvents events;
     private final AuditService audit;
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -44,6 +47,8 @@ public class AccountService {
             SingleUseTokens tokens,
             SessionService sessions,
             Notifications notifications,
+            EmailChange emailChange,
+            AccountEvents events,
             AuditService audit,
             JdbcClient jdbc,
             Clock clock) {
@@ -53,6 +58,8 @@ public class AccountService {
         this.tokens = tokens;
         this.sessions = sessions;
         this.notifications = notifications;
+        this.emailChange = emailChange;
+        this.events = events;
         this.audit = audit;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -128,12 +135,18 @@ public class AccountService {
         return hasher.hash(password);
     }
 
+    /** Follows the link that proves an address: of a new account, or the one an account is to move to. */
     @SystemTransactional
     public void verifyEmail(String token) {
-        UUID userId = tokens.redeemVerification(token).orElseThrow(() -> new ApiException(ErrorCode.INVALID_TOKEN));
-        UserAccount account = users.findById(userId).orElseThrow();
-        account.verifyEmail(clock.instant());
-        recordForOrganizations(account, AuditEventType.EMAIL_VERIFIED);
+        ProvenEmail proven =
+                tokens.redeemEmailToken(token).orElseThrow(() -> new ApiException(ErrorCode.INVALID_TOKEN));
+        UserAccount account = users.findById(proven.userId()).orElseThrow();
+        if (proven.replacesCurrent()) {
+            emailChange.complete(account, proven.email());
+        } else {
+            account.verifyEmail(clock.instant());
+            events.record(account, AuditEventType.EMAIL_VERIFIED);
+        }
     }
 
     /** Sends a new link if one is needed. The caller always reports success, whatever happened here. */
@@ -168,7 +181,7 @@ public class AccountService {
                 account.getEmail(),
                 account.getDisplayName(),
                 tokens.issuePasswordToken(account.getId(), Purpose.RESET));
-        recordForOrganizations(account, AuditEventType.PASSWORD_RESET_REQUESTED);
+        events.record(account, AuditEventType.PASSWORD_RESET_REQUESTED);
     }
 
     /**
@@ -191,7 +204,7 @@ public class AccountService {
                 .update();
         if (redeemed.purpose() == Purpose.RESET) {
             notifications.passwordChanged(account.getEmail(), account.getDisplayName());
-            recordForOrganizations(account, AuditEventType.PASSWORD_RESET_COMPLETED);
+            events.record(account, AuditEventType.PASSWORD_RESET_COMPLETED);
         }
     }
 
@@ -216,7 +229,7 @@ public class AccountService {
         rules.check(newPassword, effective, account.getEmail(), account.getDisplayName());
         rules.checkHistory(account.getId(), newPassword, effective);
         storePassword(account, hasher.hash(newPassword));
-        tokens.cancelPasswordTokens(account.getId());
+        tokens.cancelAll(account.getId());
         jdbc.sql("UPDATE organization_memberships SET password_change_required = false WHERE user_id = :userId")
                 .param("userId", account.getId())
                 .update();
@@ -265,20 +278,5 @@ public class AccountService {
     @SystemTransactional
     public int purgeTokens() {
         return tokens.purge();
-    }
-
-    /** Account-wide events matter to every organization that relies on the account. */
-    private void recordForOrganizations(UserAccount account, AuditEventType type) {
-        jdbc.sql("SELECT organization_id FROM organization_memberships WHERE user_id = :userId AND status = 'ACTIVE'")
-                .param("userId", account.getId())
-                .query(UUID.class)
-                .list()
-                .forEach(organizationId -> {
-                    AuditEvent event = AuditEvent.of(type).organization(organizationId);
-                    if (CurrentAccess.find().isEmpty()) {
-                        event.user(account.getId(), account.getEmail());
-                    }
-                    audit.record(event.target("USER", account.getId(), account.getEmail()));
-                });
     }
 }

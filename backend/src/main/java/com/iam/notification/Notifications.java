@@ -48,6 +48,28 @@ public class Notifications {
                 "If it was not you, no action is needed. Nothing about your account has changed.");
     }
 
+    public void confirmNewEmail(String to, String name, String token) {
+        send(
+                to,
+                "Confirm your new email address",
+                List.of("Hi " + name + ",", "Confirm that this address belongs to you to sign in with it from now on."),
+                "Use this address",
+                "/verify-email#token=" + token + "&change=1",
+                "The link works once and expires in 24 hours. If you did not ask for this, ignore this email.");
+    }
+
+    public void emailChanged(String previousAddress, String name) {
+        send(
+                previousAddress,
+                "Your email address was changed",
+                List.of(
+                        "Hi " + name + ",",
+                        "Your account now uses another email address. This one no longer works for signing in."),
+                "Go to sign in",
+                "/login",
+                "If this was not you, contact your administrator right away.");
+    }
+
     public void activateAccount(String to, String name, String organization, String token) {
         send(
                 to,

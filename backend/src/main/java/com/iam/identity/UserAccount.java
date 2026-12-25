@@ -76,6 +76,12 @@ public class UserAccount extends VersionedEntity {
         }
     }
 
+    /** Only for an address that was just proved. */
+    void changeEmail(String proven, Instant now) {
+        this.email = normalizeEmail(proven);
+        this.emailVerifiedAt = now;
+    }
+
     public boolean isLocked(Instant now) {
         return lockedUntil != null && lockedUntil.isAfter(now);
     }

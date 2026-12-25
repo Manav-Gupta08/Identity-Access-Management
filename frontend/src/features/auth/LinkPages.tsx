@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button, ButtonLink } from '@/components/Button'
@@ -9,20 +9,44 @@ import { useLinkToken } from '@/hooks/useLinkToken'
 import { AuthPage } from '@/layouts/AuthLayout'
 import { http } from '@/services/http'
 import { messageOf, showProblem } from '@/services/problems'
+import { sessionQuery } from '@/services/session'
 import type { InvitationPreview } from '@/services/types'
 import { displayName, newPassword, PASSWORD_HINT } from './passwordForm'
 
+const verifyTexts = {
+  registration: {
+    title: 'Verify your email',
+    description: 'Confirm that this address is yours to finish creating your account.',
+    action: 'Verify email',
+    done: 'Email verified',
+    next: 'Your account is ready to use.',
+    retry: 'Sign in to have a new verification link sent to you.',
+  },
+  change: {
+    title: 'Confirm your new address',
+    description: 'From then on you sign in with the address this link was sent to.',
+    action: 'Use this address',
+    done: 'Email address changed',
+    next: 'Sign in with your new address from now on.',
+    retry: 'You can ask for a new link in your profile.',
+  },
+}
+
+/** Proves an address: the one of a new account, or the one an account is to move to. */
 export function VerifyEmailPage() {
-  const { token } = useLinkToken()
+  const { token, params } = useLinkToken()
+  const client = useQueryClient()
+  const text = verifyTexts[params.has('change') ? 'change' : 'registration']
   // A button instead of an automatic call: mail scanners open links and would use the token up.
   const verify = useMutation({
     mutationFn: () => http.post('/api/v1/auth/email/verify', { token }),
+    onSuccess: () => client.invalidateQueries({ queryKey: sessionQuery.queryKey }),
   })
   if (verify.isSuccess) {
     return (
-      <AuthPage title="Email verified" description="Your account is ready to use.">
+      <AuthPage title={text.done} description={text.next}>
         <ButtonLink to="/login" variant="primary">
-          Sign in
+          {params.has('change') ? 'Continue' : 'Sign in'}
         </ButtonLink>
       </AuthPage>
     )
@@ -37,18 +61,15 @@ export function VerifyEmailPage() {
             : 'It is incomplete. Open the link from the email again.'
         }
       >
-        <p className="text-muted">Sign in to have a new verification link sent to you.</p>
+        <p className="text-muted">{text.retry}</p>
         <ButtonLink to="/login">Go to sign in</ButtonLink>
       </AuthPage>
     )
   }
   return (
-    <AuthPage
-      title="Verify your email"
-      description="Confirm that this address is yours to finish creating your account."
-    >
+    <AuthPage title={text.title} description={text.description}>
       <Button variant="primary" busy={verify.isPending} onClick={() => verify.mutate()}>
-        Verify email
+        {text.action}
       </Button>
     </AuthPage>
   )

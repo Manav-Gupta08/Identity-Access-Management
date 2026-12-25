@@ -1,119 +1,26 @@
-import { zodResolver } from '@hookform/resolvers/zod'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppWindow, ExternalLink } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 import { Tag } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/Dialog'
-import { EmptyState, ErrorState, Notice, Spinner } from '@/components/Feedback'
-import { TextField } from '@/components/Field'
-import { Facts, Panel } from '@/components/Panel'
+import { EmptyState, ErrorState, Spinner } from '@/components/Feedback'
+import { Panel } from '@/components/Panel'
 import { SessionTable } from '@/components/SessionTable'
 import { SignInTable } from '@/components/SignInTable'
-import { Time } from '@/components/Time'
-import { displayName } from '@/features/auth/passwordForm'
 import { useAction } from '@/hooks/useAction'
 import { useSession } from '@/hooks/useSession'
 import { plural } from '@/services/format'
 import { http } from '@/services/http'
-import { messageOf, showProblem } from '@/services/problems'
+import { messageOf } from '@/services/problems'
 import { queries } from '@/services/queries'
 import { describeScope } from '@/services/scopes'
 import { sessionQuery } from '@/services/session'
-import type { ConnectedApplication, Profile, UserSession } from '@/services/types'
+import type { ConnectedApplication, UserSession } from '@/services/types'
 import { AccountHeader } from './AccountHeader'
 
 export { AccountSecurityPage } from './AccountSecurityPage'
-
-export function ProfilePage() {
-  const profile = useQuery(queries.profile)
-  return (
-    <>
-      <AccountHeader />
-      {profile.isError ? (
-        <ErrorState error={profile.error} retry={() => void profile.refetch()} />
-      ) : profile.data ? (
-        <ProfileForm key={profile.data.displayName} profile={profile.data} />
-      ) : (
-        <Spinner />
-      )}
-    </>
-  )
-}
-
-const profileSchema = z.object({ displayName })
-
-function ProfileForm({ profile }: { profile: Profile }) {
-  const client = useQueryClient()
-  const { organization, roles } = useSession()
-  const form = useForm({
-    resolver: zodResolver(profileSchema),
-    defaultValues: { displayName: profile.displayName },
-  })
-  const { errors, isDirty } = form.formState
-  const save = useAction({
-    run: (input: { displayName: string }) => http.patch<Profile>('/api/v1/me', input),
-    refresh: [['me', 'profile']],
-    done: 'Name saved',
-    onDone: () => void client.invalidateQueries({ queryKey: sessionQuery.queryKey }),
-    quiet: true,
-  })
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-2">
-      <Panel title="Name">
-        <form
-          noValidate
-          className="grid gap-4"
-          onSubmit={form.handleSubmit((input) =>
-            save.mutate(input, { onError: (error) => showProblem(error, form) }),
-          )}
-        >
-          {errors.root?.message && <Notice tone="danger" text={errors.root.message} />}
-          <TextField
-            label="Your name"
-            hint="Shown in every organization and shared with applications you sign in to."
-            autoComplete="name"
-            error={errors.displayName?.message}
-            {...form.register('displayName')}
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            className="justify-self-start"
-            busy={save.isPending}
-            disabled={!isDirty}
-          >
-            Save name
-          </Button>
-        </form>
-      </Panel>
-      <Panel title={`In ${organization.name}`} description="Managed by your administrators.">
-        <Facts
-          items={[
-            ['Email', profile.email],
-            ['Job title', profile.jobTitle],
-            ['Department', profile.department],
-            [
-              'Roles',
-              roles.length > 0 ? (
-                <span key="roles" className="flex flex-wrap gap-1">
-                  {roles.map((role) => (
-                    <Tag key={role}>{role}</Tag>
-                  ))}
-                </span>
-              ) : (
-                'None'
-              ),
-            ],
-            ['Account created', <Time key="created" at={profile.createdAt} />],
-          ]}
-        />
-      </Panel>
-    </div>
-  )
-}
+export { ProfilePage } from './ProfilePage'
 
 export function AccountSessionsPage() {
   const client = useQueryClient()

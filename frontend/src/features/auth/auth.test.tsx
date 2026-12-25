@@ -166,4 +166,11 @@ describe('links from email', () => {
     expect(await screen.findByText('Email verified')).toBeInTheDocument()
     expect(token).toBe('secret-1')
   })
+  it('explains that the link moves the account to another address', async () => {
+    answer('post', '/auth/email/verify', noContent)
+    serveSession(anonymous)
+    const { user } = renderApp('/verify-email#token=secret-2&change=1')
+    await user.click(await screen.findByRole('button', { name: 'Use this address' }))
+    expect(await screen.findByText('Email address changed')).toBeInTheDocument()
+  })
 })

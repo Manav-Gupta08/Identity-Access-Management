@@ -22,6 +22,9 @@ class SingleUseTokens {
     static final Duration RESET_LIFETIME = Duration.ofMinutes(30);
     static final Duration ACTIVATION_LIFETIME = Duration.ofHours(72);
 
+    private static final String REGISTRATION = "REGISTRATION";
+    private static final String CHANGE = "CHANGE";
+
     enum Purpose {
         RESET(RESET_LIFETIME),
         ACTIVATION(ACTIVATION_LIFETIME);
@@ -35,6 +38,9 @@ class SingleUseTokens {
 
     record Redeemed(UUID userId, Purpose purpose) {}
 
+    /** @param replacesCurrent whether the account is to move to this address, or already has it */
+    record ProvenEmail(UUID userId, String email, boolean replacesCurrent) {}
+
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -44,34 +50,41 @@ class SingleUseTokens {
     }
 
     String issueVerification(UUID userId, String email) {
-        jdbc.sql(
-                        "UPDATE email_verification_tokens SET consumed_at = now() WHERE user_id = :userId AND consumed_at IS NULL")
-                .param("userId", userId)
-                .update();
+        return issueEmailToken(userId, email, REGISTRATION);
+    }
+
+    String issueEmailChange(UUID userId, String newEmail) {
+        return issueEmailToken(userId, newEmail, CHANGE);
+    }
+
+    private String issueEmailToken(UUID userId, String email, String purpose) {
+        cancelEmailTokens(userId);
         String token = SecureTokens.token();
         jdbc.sql("""
-                        INSERT INTO email_verification_tokens (id, user_id, email, token_hash, expires_at)
-                        VALUES (:id, :userId, :email, :hash, :expiresAt)
+                        INSERT INTO email_verification_tokens (id, user_id, email, purpose, token_hash, expires_at)
+                        VALUES (:id, :userId, :email, :purpose, :hash, :expiresAt)
                         """)
                 .param("id", Ids.next())
                 .param("userId", userId)
                 .param("email", email)
+                .param("purpose", purpose)
                 .param("hash", Hashing.sha256(token))
                 .param("expiresAt", Times.utc(clock.instant().plus(VERIFICATION_LIFETIME)))
                 .update();
         return token;
     }
 
-    Optional<UUID> redeemVerification(String token) {
+    Optional<ProvenEmail> redeemEmailToken(String token) {
         return jdbc.sql("""
-                        UPDATE email_verification_tokens t SET consumed_at = now()
-                        FROM users u
-                        WHERE t.token_hash = :hash AND t.consumed_at IS NULL AND t.expires_at > now()
-                          AND u.id = t.user_id AND u.email = t.email
-                        RETURNING t.user_id
+                        UPDATE email_verification_tokens SET consumed_at = now()
+                        WHERE token_hash = :hash AND consumed_at IS NULL AND expires_at > now()
+                        RETURNING user_id, email, purpose
                         """)
                 .param("hash", Hashing.sha256(token))
-                .query(UUID.class)
+                .query((rs, row) -> new ProvenEmail(
+                        rs.getObject("user_id", UUID.class),
+                        rs.getString("email"),
+                        CHANGE.equals(rs.getString("purpose"))))
                 .optional();
     }
 
@@ -103,7 +116,20 @@ class SingleUseTokens {
                 .optional();
     }
 
-    void cancelPasswordTokens(UUID userId) {
+    /** Links sent before a credential changed may be in the wrong hands. */
+    void cancelAll(UUID userId) {
+        cancelPasswordTokens(userId);
+        cancelEmailTokens(userId);
+    }
+
+    private void cancelEmailTokens(UUID userId) {
+        jdbc.sql(
+                        "UPDATE email_verification_tokens SET consumed_at = now() WHERE user_id = :userId AND consumed_at IS NULL")
+                .param("userId", userId)
+                .update();
+    }
+
+    private void cancelPasswordTokens(UUID userId) {
         jdbc.sql("UPDATE password_reset_tokens SET consumed_at = now() WHERE user_id = :userId AND consumed_at IS NULL")
                 .param("userId", userId)
                 .update();

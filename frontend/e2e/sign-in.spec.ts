@@ -101,3 +101,22 @@ test('an invitation creates an account inside the organization', async ({ page, 
   await enterCredentials(page, email)
   await expect(heading(page, organization.name)).toBeVisible()
 })
+
+test('an account moves to another address once the link sent there is followed', async ({
+  page,
+  organization,
+}) => {
+  const next = `new-${organization.owner.email}`
+  await signIn(page, organization.owner.email)
+  await expect(heading(page, organization.name)).toBeVisible()
+  await page.goto('/account')
+  await page.getByLabel('New email address').fill(next)
+  await page.getByRole('button', { name: 'Change address' }).click()
+  await expect(page.getByText('Check your inbox')).toBeVisible()
+
+  await page.goto(await mailedLink(next))
+  await page.getByRole('button', { name: 'Use this address' }).click()
+  await expect(heading(page, 'Email address changed')).toBeVisible()
+  await page.goto('/account')
+  await expect(page.getByText(`You sign in as ${next}.`)).toBeVisible()
+})
