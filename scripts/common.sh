@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Shared by the scripts that run the platform on this machine. Source it from the repository root.
 
 # Exports the settings of a file. Values already in the environment win. The file is read line by
@@ -18,6 +19,8 @@ use_local_services() {
   export IAM_DB_URL="jdbc:postgresql://127.0.0.1:$IAM_DB_PORT/iam"
   export IAM_REDIS_URL="redis://:$IAM_REDIS_PASSWORD@127.0.0.1:$IAM_REDIS_PORT"
   export IAM_SMTP_HOST=127.0.0.1 SERVER_ADDRESS=127.0.0.1
+  # Each connection is a process of its own; the default of 20 suits a server.
+  export IAM_DB_POOL_SIZE="${IAM_DB_POOL_SIZE:-6}"
 }
 
 # Runs a command until it ends or this script is interrupted, and lets it shut down properly.

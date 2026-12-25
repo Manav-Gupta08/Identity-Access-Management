@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the complete platform on this machine until it is interrupted: PostgreSQL, Redis, a mail
-# catcher and the platform itself. Data is kept in .local between runs.
+# catcher and the platform itself. Data is kept between runs.
 # usage: start.sh           builds first if nothing has been built yet
 #        start.sh --build   builds again
 #        start.sh --reset   removes the data and stops

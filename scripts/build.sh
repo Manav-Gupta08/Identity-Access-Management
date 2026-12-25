@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the console and packages it with the backend into one file: backend/target/iam.jar.
+# Builds the console, packages it with the backend into one file, iam.jar, and prints where it is.
 # Tests and static analysis run separately; docs/TESTING.md lists the commands.
 set -eu
 
