@@ -5,7 +5,9 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  // The second attempt shows whether a failure is constant. Passing only then is still a failure.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
   workers: process.env.CI ? 2 : 3,
   timeout: 45_000,
   expect: { timeout: 10_000 },
