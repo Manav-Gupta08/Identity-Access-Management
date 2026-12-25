@@ -2,7 +2,7 @@ name: iam
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: iam
       POSTGRES_PASSWORD: ${IAM_DB_SUPERUSER_PASSWORD:?run scripts/setup.sh first}
