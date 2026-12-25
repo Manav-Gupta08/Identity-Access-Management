@@ -94,6 +94,8 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
     image: iam/frontend
+    volumes:
+      - ./infrastructure/nginx/trusted-proxies.conf:/etc/nginx/trusted-proxies.conf:ro
     depends_on:
       backend: { condition: service_healthy }
     networks: [edge]

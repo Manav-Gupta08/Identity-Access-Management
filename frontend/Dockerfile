@@ -9,8 +9,7 @@ COPY frontend/ ./
 RUN npm run build && find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' \) -exec gzip -9 -k {} +
 
 FROM nginx:1.31-alpine
-COPY infrastructure/nginx/nginx.conf /etc/nginx/nginx.conf
-COPY infrastructure/nginx/proxy.conf /etc/nginx/proxy.conf
+COPY infrastructure/nginx/nginx.conf infrastructure/nginx/proxy.conf infrastructure/nginx/trusted-proxies.conf /etc/nginx/
 COPY --from=build /build/dist /usr/share/nginx/html
 USER nginx
 EXPOSE 8080
