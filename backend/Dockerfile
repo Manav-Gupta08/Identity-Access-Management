@@ -8,7 +8,7 @@ COPY src src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp package -DskipTests -Dspotless.check.skip=true -Dspotbugs.skip=true -Djacoco.skip=true \
  && java -Djarmode=tools -jar target/iam.jar extract --layers --launcher --destination layers
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S -g 10001 iam && adduser -S -u 10001 -G iam iam
 WORKDIR /app
 # Ordered from least to most frequently changed, so a code change ships only the last layer.
