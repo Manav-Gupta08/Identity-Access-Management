@@ -126,7 +126,7 @@ against, including the risks that remain.
 | [Deployment](docs/DEPLOYMENT.md) | Running it in production |
 | [Testing](docs/TESTING.md) | What is tested, how, and measured performance |
 
-## Third-party data
+## License
 
-The list of common passwords comes from [SecLists](https://github.com/danielmiessler/SecLists), under the MIT license
-reproduced in [NOTICE](NOTICE).
+[MIT](LICENSE). The list of common passwords comes from [SecLists](https://github.com/danielmiessler/SecLists), also
+under the MIT license, which is reproduced in [NOTICE](NOTICE).
