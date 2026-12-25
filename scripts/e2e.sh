@@ -32,8 +32,7 @@ SETTINGS
 
 if [ "${E2E_SKIP_BUILD:-}" = "" ]; then compose build; fi
 compose up --detach --wait --no-build
-[ -d "$root/examples/demo-client/node_modules" ] ||
-  npm --prefix "$root/examples/demo-client" ci --no-audit --no-fund
+npm --prefix "$root/examples/demo-client" ci --no-audit --no-fund
 
 cd "$root/frontend"
 E2E_URL=http://localhost:8090 E2E_MAIL=http://localhost:8091 npx playwright test "$@"
