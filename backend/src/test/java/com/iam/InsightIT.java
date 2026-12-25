@@ -66,6 +66,9 @@ class InsightIT extends OAuthIntegrationTest {
                     .json();
             assertThat(security.get("lockouts").asLong()).as(window).isEqualTo(1);
             assertThat(security.get("lockedAccounts").asLong()).isEqualTo(1);
+            assertThat(security.get("suspiciousEvents").asLong())
+                    .as("the total agrees with the events listed beneath it")
+                    .isEqualTo(security.get("suspicious").size());
             assertThat(security.at("/failureReasons/0/label").asString()).isEqualTo("wrong_password");
             assertThat(security.at("/failureSources/0/label").asString()).isEqualTo("192.0.2.77");
             assertThat(security.at("/failureSources/0/count").asLong()).isEqualTo(5);
@@ -170,5 +173,18 @@ class InsightIT extends OAuthIntegrationTest {
                         .map(event -> event.get("user").asString())
                         .collect(Collectors.toSet()))
                 .containsExactly(member.email());
+    }
+
+    @Test
+    void theApiDescriptionStatesWhatEachOperationDemands() {
+        JsonNode paths = owner.get("/api/v1/openapi").expect(200).json().get("paths");
+
+        assertThat(paths.at("/~1api~1v1~1roles/post/x-access").asString()).isEqualTo("roles.manage");
+        assertThat(paths.at("/~1api~1v1~1auth~1login/post/x-access").asString()).isEqualTo("public");
+        assertThat(paths.properties())
+                .allSatisfy(path -> assertThat(path.getValue().properties())
+                        .allSatisfy(operation -> assertThat(operation.getValue().has("x-access"))
+                                .as(operation.getKey() + " " + path.getKey())
+                                .isTrue()));
     }
 }

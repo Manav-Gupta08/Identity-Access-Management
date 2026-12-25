@@ -91,7 +91,7 @@ class DashboardQueries {
         record Incidents(long lockouts, long suspicious, long locked) {}
         Incidents incidents = jdbc.sql("""
                         SELECT count(*) FILTER (WHERE event_type = :lockout) AS lockouts,
-                               count(*) FILTER (WHERE severity <> 'INFO' AND event_type <> :lockout) AS suspicious,
+                               count(*) FILTER (WHERE severity <> 'INFO') AS suspicious,
                                (SELECT count(*) FROM organization_memberships m JOIN users u ON u.id = m.user_id
                                 WHERE m.organization_id = :organizationId AND u.locked_until > now()) AS locked
                         FROM audit_events

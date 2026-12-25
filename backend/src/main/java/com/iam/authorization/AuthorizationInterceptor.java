@@ -76,7 +76,7 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         return Arrays.stream(allowed).anyMatch(pending::contains);
     }
 
-    private static <A extends java.lang.annotation.Annotation> A find(HandlerMethod method, Class<A> type) {
+    static <A extends java.lang.annotation.Annotation> A find(HandlerMethod method, Class<A> type) {
         A onMethod = method.getMethodAnnotation(type);
         return onMethod != null ? onMethod : AnnotatedElementUtils.findMergedAnnotation(method.getBeanType(), type);
     }
