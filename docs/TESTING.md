@@ -34,9 +34,8 @@ cd ..
 
 Browser tests need Chromium once: `cd frontend && npx playwright install chromium`.
 
-`mvn verify` writes a coverage report to `backend/target/site/jacoco`. Unit and integration tests together execute about
-89 percent of the lines and 72 percent of the branches. The build sets no minimum, because the tests below matter more
-than the number.
+`mvn verify` also writes a JaCoCo coverage report. Unit and integration tests together execute about 89 percent of the
+lines and 72 percent of the branches. The build sets no minimum, because the tests below matter more than the number.
 
 ## Attacks the tests carry out
 
