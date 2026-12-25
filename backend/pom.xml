@@ -27,6 +27,7 @@
     <archunit.version>1.5.1</archunit.version>
     <spotless.version>3.12.0</spotless.version>
     <palantir-java-format.version>2.103.0</palantir-java-format.version>
+    <cyclonedx.version>2.9.3</cyclonedx.version>
     <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
     <findsecbugs.version>1.14.0</findsecbugs.version>
     <jacoco.version>0.8.16</jacoco.version>
@@ -203,6 +204,17 @@
             </goals>
           </execution>
         </executions>
+      </plugin>
+      <plugin>
+        <!-- Lists the exact resolved dependencies, which is what the vulnerability scan reads. -->
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
+        <version>${cyclonedx.version}</version>
+        <configuration>
+          <outputFormat>json</outputFormat>
+          <outputName>dependencies.cdx</outputName>
+          <includeTestScope>false</includeTestScope>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>com.diffplug.spotless</groupId>
