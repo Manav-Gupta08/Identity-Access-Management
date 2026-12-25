@@ -52,6 +52,10 @@ spring:
     default-property-inclusion: non_null
     deserialization:
       fail-on-unknown-properties: true
+    factory:
+      constraints:
+        read:
+          max-document-length: 256000
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
@@ -59,6 +63,13 @@ server:
   port: ${PORT:8080}
   shutdown: graceful
   forward-headers-strategy: native
+  tomcat:
+    connection-timeout: 15s
+    max-http-form-post-size: 256KB
+    remoteip:
+      # Addresses of load balancers whose X-Forwarded-* headers are believed. Nobody's by default: the
+      # visitor's address decides about rate limits, so a trusted stranger could evade them.
+      internal-proxies: ${IAM_TRUSTED_PROXIES:}
   compression:
     enabled: true
     mime-types: application/json,application/problem+json
@@ -73,11 +84,12 @@ server:
       cookie:
         http-only: true
         same-site: lax
-        secure: ${iam.cookies.secure}
 
 management:
   server:
     port: ${MANAGEMENT_PORT:9090}
+    # Health and metrics need no sign-in, so they answer only on this machine unless told otherwise.
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}
   endpoints:
     web:
       exposure:
@@ -107,8 +119,6 @@ logging:
 
 iam:
   public-url: ${IAM_PUBLIC_URL:http://localhost:8080}
-  cookies:
-    secure: ${IAM_COOKIES_SECURE:true}
   crypto:
     encryption-key: ${IAM_ENCRYPTION_KEY:}
     hmac-key: ${IAM_HMAC_KEY:}

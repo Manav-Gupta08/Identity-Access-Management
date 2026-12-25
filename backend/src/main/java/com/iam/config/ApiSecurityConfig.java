@@ -44,7 +44,7 @@ class ApiSecurityConfig {
             throws Exception {
         CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfTokens.setCookieCustomizer(cookie ->
-                cookie.secure(properties.cookies().secure()).sameSite("Strict").path("/"));
+                cookie.secure(properties.secureCookies()).sameSite("Strict").path("/"));
         http.securityMatcher("/api/**")
                 .csrf(csrf -> csrf.spa()
                         .csrfTokenRepository(csrfTokens)
@@ -76,19 +76,5 @@ class ApiSecurityConfig {
                         new SessionAuthenticationFilter(authenticator, cookies), SecurityContextHolderFilter.class)
                 .addFilterBefore(new TenantScopeFilter(), AuthorizationFilter.class);
         return http.build();
-    }
-
-    /** Health and metrics answer on the management port only, which is never published. Everything else is closed. */
-    @Bean
-    @Order(20)
-    SecurityFilterChain fallbackChain(HttpSecurity http) throws Exception {
-        return http.csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .requestCache(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(requests -> requests.requestMatchers("/actuator/**", "/error")
-                        .permitAll()
-                        .anyRequest()
-                        .denyAll())
-                .build();
     }
 }

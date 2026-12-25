@@ -20,7 +20,7 @@ class AttemptCookie {
     private final boolean secure;
 
     AttemptCookie(IamProperties properties) {
-        this.secure = properties.cookies().secure();
+        this.secure = properties.secureCookies();
         this.name = secure ? "__Secure-iam_login" : "iam_login";
     }
 

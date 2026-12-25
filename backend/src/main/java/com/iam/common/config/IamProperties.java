@@ -19,7 +19,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("iam")
 public record IamProperties(
         @NotNull URI publicUrl,
-        @DefaultValue @Valid Cookies cookies,
         @NotNull @Valid Crypto crypto,
         @DefaultValue @Valid SigningKeys signingKeys,
         @DefaultValue @Valid Registration registration,
@@ -33,8 +32,10 @@ public record IamProperties(
         }
     }
 
-    /** @param secure must stay true wherever the platform is served over HTTPS */
-    public record Cookies(@DefaultValue("true") boolean secure) {}
+    /** Cookies are limited to encrypted connections wherever the platform is reached through one. */
+    public boolean secureCookies() {
+        return "https".equalsIgnoreCase(publicUrl.getScheme());
+    }
 
     /**
      * @param encryptionKey Base64 256-bit key that encrypts TOTP secrets and signing keys at rest

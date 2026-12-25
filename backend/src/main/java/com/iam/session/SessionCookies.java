@@ -23,7 +23,7 @@ public class SessionCookies {
     private final Clock clock;
 
     public SessionCookies(IamProperties properties, Clock clock) {
-        this.secure = properties.cookies().secure();
+        this.secure = properties.secureCookies();
         this.name = secure ? "__Host-iam_session" : "iam_session";
         this.clock = clock;
     }
